@@ -21,7 +21,7 @@
   --gap: 20px;
   --radius: 8px;
   --board: min(
-    calc(100vh - var(--topbar-h) - 2 * var(--bar-h) - 72px),
+    calc(100vh - var(--topbar-h) - 2 * var(--bar-h) - 72px - var(--fit, 0px)),
     calc(100vw - var(--panel-w) - var(--evalbar-w) - 3 * var(--gap) - 16px),
     920px);
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;

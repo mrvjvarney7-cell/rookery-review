@@ -181,6 +181,22 @@ async function getEngine(kind, onProgress) {
 
 // ------------------------------------------------------------------ board / graph
 initThemes($('themeBtn'));   // before the board draws pieces: sets the piece style
+
+// Desktop layout: the board size comes from a CSS formula, but fonts, zoom and display scaling
+// make the real page a few pixels taller in some browsers, which shows a useless scrollbar.
+// Measure the overflow and shrink the board by exactly that much (CSS var --fit).
+function fitToWindow() {
+  const root = document.documentElement;
+  root.style.setProperty('--fit', '0px');
+  if (window.innerWidth < 1000) return;                 // stacked mobile layout scrolls by design
+  const over = Math.ceil(root.scrollHeight - window.innerHeight);
+  if (over > 0) root.style.setProperty('--fit', `${over + 1}px`);
+}
+let fitTimer = null;
+window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitToWindow, 60); });
+fitToWindow();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitToWindow);
+window.addEventListener('load', fitToWindow);
 const board = new BoardView($('board'), { onMove: (m, info) => playMove(m, info?.dragged) });
 
 const graph = new EvalGraph($('graphWrap'), {
