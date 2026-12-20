@@ -91,10 +91,11 @@ test('runReview: N+1 evals, MultiPV 2, terminal checkmate final', async () => {
     assert(!evals[i].terminal);
   }
   assertDeepEqual(evals[4], { lines: [], terminal: { result: '0-1', reason: 'checkmate' } });
-  assertDeepEqual(progress.map((p) => p.index), [0, 1, 2, 3, 4]);
-  assertEqual(progress[4].done, 5);
+  // analysed backwards (final position first) so the hash table helps earlier positions
+  assertDeepEqual(progress.map((p) => p.index), [4, 3, 2, 1, 0]);
+  assertDeepEqual(progress.map((p) => p.done), [1, 2, 3, 4, 5]);
   assertEqual(progress[4].total, 5);
-  assertDeepEqual(progress[4].score, { mate: 0, winner: 'black' });
+  assertDeepEqual(progress[0].score, { mate: 0, winner: 'black' });
   // before 2. g4 Black is not yet mating; after g4 (position 3, Black to move) Black mates in 1
   assertDeepEqual(evals[3].lines[0].score, { mate: -1 });
   assertEqual(evals[3].lines[0].pv[0], 'd8h4');

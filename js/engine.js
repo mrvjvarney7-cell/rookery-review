@@ -249,8 +249,12 @@ export async function runReview(engine, game, { depth = 14, onProgress, signal }
   await engine.newGame();
   const fens = [game.startFen, ...game.moves.map((m) => m.fenAfter)];
   const total = fens.length;
-  const evals = [];
-  for (let i = 0; i < total; i++) {
+  // Analyse from the final position backwards, keeping the hash table between positions:
+  // what the engine learns about later positions (deep tactics, promotions) is then reused
+  // when it searches the earlier positions that lead to them.
+  const evals = new Array(total);
+  let done = 0;
+  for (let i = total - 1; i >= 0; i--) {
     if (signal?.aborted) throw abortError();
     const board = new Board(fens[i]);
     let entry, score;
@@ -267,9 +271,10 @@ export async function runReview(engine, game, { depth = 14, onProgress, signal }
       entry = { lines: lines.slice(0, 2) };
       score = lines[0].score;
     }
-    evals.push(entry);
+    evals[i] = entry;
+    done++;
     if (onProgress) {
-      const ev = { index: i, done: i + 1, total, score };
+      const ev = { index: i, done, total, score };
       if (entry.terminal) ev.terminal = entry.terminal;
       try { onProgress(ev); } catch (e) { console.error(e); }
     }

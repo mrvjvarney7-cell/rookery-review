@@ -202,6 +202,24 @@ export function reviewGame(game, evals) {
     graph.push(winPct(s, fenAt(i)));
   }
 
+  // Each position is searched separately to a fixed depth, so a shallow search can misjudge a
+  // position that the search one move later (which sees one ply further) gets right. When the
+  // played move was the engine's best, the position is worth exactly what the position after
+  // it is worth, so take the later (deeper) value, working backwards so it carries over runs of
+  // best moves. Mate scores of the same winner are kept (their move counts differ by design).
+  // rawGraph keeps the unsmoothed values for comparisons against the engine's own 2nd line.
+  const rawGraph = graph.slice();
+  for (let i = N - 1; i >= 0; i--) {
+    const l0 = evals[i] && evals[i].lines && evals[i].lines[0];
+    if (!l0 || !l0.pv || l0.pv[0] !== moves[i].uci) continue;
+    const a = scores[i + 1], b = scores[i];
+    if (!a) continue;
+    const mateWinner = (s) => (s.mate == null ? null : s.mate === 0 ? s.winner : s.mate > 0 ? 'white' : 'black');
+    if (mateWinner(a) && mateWinner(a) === mateWinner(b)) continue;
+    scores[i] = a;
+    graph[i] = graph[i + 1];
+  }
+
   const standard = isStandardStart(startFen);
   const sans = [];
   let inBook = standard;
@@ -297,7 +315,7 @@ export function reviewGame(game, evals) {
       // never for obvious moves (recaptures, grabbing hanging material, rescuing an attacked piece).
       if (cls === 'best' && playedIsBest && second && second.score && !before.inCheck()) {
         const secondW = povWin(winPct(second.score), color);
-        const gap = (mb - secondW) / 100;
+        const gap = (povWin(rawGraph[idx], color) - secondW) / 100;   // same search as 2nd line
         const matters = secondW < 97 && mb > 3;
         const prevMover = idx > 0 ? povWin(graph[idx - 1], color) : 50;
         const turnsIt = prevMover <= 55 && ma >= 80 && gap >= 0.10;

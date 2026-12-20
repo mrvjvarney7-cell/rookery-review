@@ -249,3 +249,19 @@ test('output shape', () => {
   const total = Object.values(r.players.white.counts).reduce((a, b) => a + b, 0);
   assertEqual(total, 4);
 });
+
+test('best move takes the deeper eval of the next position (no eval jump on a best move)', () => {
+  // White plays the engine's best move b1c3; the shallow search of the position before said
+  // +0.50, the position after (seen one ply deeper) says -1.70. Then Black plays a non-best move.
+  const game = makeGame(MID, ['b1c3', 'a7a6']);
+  const evals = [E(L(50, 'b1c3')), E(L(-170, 'd7d6')), E(L(-160, 'g1f3'))];
+  const r = reviewGame(game, evals);
+  assertEqual(r.moves[0].classification, 'best');
+  assertEqual(r.moves[0].scoreBefore.cp, -170, 'position before the best move takes the later value');
+  assertEqual(r.graph[0], r.graph[1], 'graph flat across a best move');
+  assertEqual(r.moves[1].scoreBefore.cp, -170, 'non-best move keeps its own position value');
+  // Mate scores for the same winner keep their own counts.
+  const g2 = makeGame(MID, ['b1c3']);
+  const r2 = reviewGame(g2, [E(L({ mate: 3 }, 'b1c3')), E(L({ mate: 2 }, 'a7a6'))]);
+  assertEqual(r2.moves[0].scoreBefore.mate, 3);
+});
