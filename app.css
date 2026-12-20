@@ -318,6 +318,8 @@ a { color: var(--accent-hi); }
 .coach { display: flex; align-items: flex-start; gap: 12px; }
 .coach-avatar { flex: none; width: 52px; height: 52px; border-radius: 50%; overflow: hidden; box-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
 .coach-avatar svg { display: block; }
+.coach-id { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.coach-name { font-size: 11.5px; font-weight: 800; letter-spacing: .02em; color: var(--text-2); line-height: 1; }
 .bubble {
   position: relative; flex: 1; min-width: 0;
   background: #fff; color: #312e2b;

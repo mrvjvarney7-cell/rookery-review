@@ -81,7 +81,7 @@ export function logoSvg(size = 32) {
     + `</svg>`;
 }
 
-/** Coach avatar: a friendly rook (the bird) in a green circle. */
+/** Coach avatar: Rookie, a friendly rook (the bird) in a green circle. */
 let coachN = 0;
 export function coachSvg(size = 56) {
   const id = `coachClip${++coachN}`;
