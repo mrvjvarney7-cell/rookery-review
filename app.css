@@ -650,3 +650,6 @@ select option { background: #262522; }
 .sound-btn.off .snd-on { display: none; }
 .sound-btn.off .snd-off { display: block; }
 .sound-btn.off { color: var(--text-3); }
+.th-credit { margin-top: 12px; font-size: 11.5px; color: var(--text-3); line-height: 1.4; }
+.th-credit a { color: var(--text-2); }
+.th-credit a:hover { color: var(--text); }

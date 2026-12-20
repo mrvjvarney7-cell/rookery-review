@@ -25,5 +25,7 @@ committed). In the repository settings, set Pages > Source to "GitHub Actions".
 ## Credits
 
 Analysis by [Stockfish 19](https://stockfishchess.org) (GPL-3.0) through
-[stockfish.js](https://github.com/nmrugg/stockfish.js). Accuracy uses Lichess's public
-formula; the rest is original.
+[stockfish.js](https://github.com/nmrugg/stockfish.js). The 21 piece sets in `pieces/` are
+open-licensed artwork from the [Lichess project](https://github.com/lichess-org/lila), each under its
+own licence: see `credits.html` and `pieces/README.md`. Accuracy uses Lichess's public formula; the
+rest is original.

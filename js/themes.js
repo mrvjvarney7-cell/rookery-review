@@ -1,9 +1,9 @@
-// themes.js - board themes, piece styles and app colours, chosen in the Settings menu and
+// themes.js - board themes, piece sets and app colours, chosen in the Settings menu and
 // remembered in localStorage.
 //
 //   initThemes(buttonEl)   applies the saved choice and wires the gear button's menu
 
-import { PIECE_STYLES, PIECE_SETS, setPieceStyle, setPieceSet, pieceUrl, pieceSvg } from './pieces.js';
+import { PIECE_SETS, DEFAULT_SET, setPieceSet, pieceUrl, preloadSet } from './pieces.js';
 
 export const BOARD_THEMES = {
   green:    { name: 'Green',    light: '#ebecd0', dark: '#739552', hl: 'rgba(255, 255, 51, .5)' },
@@ -26,7 +26,7 @@ export const APP_THEMES = {
 };
 
 const KEY = 'rookery-review-theme';
-const DEFAULTS = { board: 'green', set: 'staunton', pieces: 'classic', app: 'dark' };
+const DEFAULTS = { board: 'green', set: DEFAULT_SET, app: 'dark' };
 
 function load() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
@@ -47,16 +47,14 @@ export function applyTheme(s = state) {
   root.setProperty('--panel', a.panel);
   root.setProperty('--panel-2', a.panel2);
   root.setProperty('--panel-3', a.panel3);
-  setPieceSet(PIECE_SETS[s.set] ? s.set : 'staunton');
-  setPieceStyle(PIECE_STYLES[s.pieces] ? s.pieces : 'classic');
-  // Pieces already on the page (board, promotion picker) keep their data URL: refresh them.
+  setPieceSet(PIECE_SETS[s.set] ? s.set : DEFAULT_SET);   // older saved designs fall back
+  preloadSet();
+  // Pieces already on the page (board, promotion picker) keep their image: refresh them.
   document.querySelectorAll('.piece[data-p]').forEach((el) => {
     el.style.backgroundImage = `url("${pieceUrl(el.dataset.p)}")`;
   });
   document.dispatchEvent(new CustomEvent('themechange', { detail: { ...s } }));
 }
-
-function svgData(svg) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
 
 function buildMenu(menu) {
   const boardItems = Object.entries(BOARD_THEMES).map(([k, t]) => `
@@ -64,14 +62,9 @@ function buildMenu(menu) {
       <span class="th-sw" style="--l:${t.light};--d:${t.dark}"><i></i><i></i><i></i><i></i></span>
       <span class="th-name">${t.name}</span>
     </button>`).join('');
-  const setItems = Object.entries(PIECE_SETS).map(([k, t]) => `
-    <button type="button" class="th-opt th-pieces" data-kind="set" data-key="${k}" title="${t.name}">
-      <span class="th-pc"><img alt="" src="${svgData(pieceSvg('wN', state.pieces, k))}"><img alt="" src="${svgData(pieceSvg('bQ', state.pieces, k))}"></span>
-      <span class="th-name">${t.name}</span>
-    </button>`).join('');
-  const pieceItems = Object.entries(PIECE_STYLES).map(([k, t]) => `
-    <button type="button" class="th-opt th-pieces" data-kind="pieces" data-key="${k}" title="${t.name}">
-      <span class="th-pc"><img alt="" src="${svgData(pieceSvg('wN', k, state.set))}"><img alt="" src="${svgData(pieceSvg('bN', k, state.set))}"></span>
+  const setItems = (group) => Object.entries(PIECE_SETS).filter(([, t]) => t.group === group).map(([k, t]) => `
+    <button type="button" class="th-opt th-pieces" data-kind="set" data-key="${k}" title="${t.name} by ${t.author}">
+      <span class="th-pc"><img alt="" src="${pieceUrl('wN', k)}"><img alt="" src="${pieceUrl('bQ', k)}"></span>
       <span class="th-name">${t.name}</span>
     </button>`).join('');
   const appItems = Object.entries(APP_THEMES).map(([k, t]) => `
@@ -82,8 +75,9 @@ function buildMenu(menu) {
   menu.innerHTML = `
     <div class="th-head">Themes<button type="button" class="th-reset" data-reset>Reset</button></div>
     <div class="th-sec">Board</div><div class="th-grid">${boardItems}</div>
-    <div class="th-sec">Piece design</div><div class="th-grid th-grid-4">${setItems}</div>
-    <div class="th-sec">Piece colours</div><div class="th-grid">${pieceItems}</div>
+    <div class="th-sec">Pieces · traditional</div><div class="th-grid th-grid-4">${setItems('traditional')}</div>
+    <div class="th-sec">Pieces · other styles</div><div class="th-grid th-grid-4">${setItems('other')}</div>
+    <div class="th-credit">Piece sets by their artists, via the Lichess project. <a href="credits.html" target="_blank" rel="noopener">Credits &amp; licences</a></div>
     <div class="th-sec">Background</div><div class="th-grid th-grid-4">${appItems}</div>`;
 }
 
@@ -128,7 +122,6 @@ export function initThemes(button) {
     }
     save(state);
     applyTheme();
-    buildMenu(menu);      // previews follow the chosen design / colours
     markActive(menu);
   });
   document.addEventListener('click', () => { if (!menu.hidden) close(); });
