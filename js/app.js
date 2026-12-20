@@ -6,6 +6,7 @@ import { fetchRecentGames } from './games.js';
 import { reviewGame } from './analysis.js';
 import { BoardView } from './board.js';
 import { initThemes } from './themes.js';
+import { playMoveSound, isSoundOn, setSoundOn } from './sounds.js';
 import { EvalGraph } from './graph.js';
 import { icon, uiIcon, logoSvg, coachSvg, svgUrl, CLASS_COLORS, CLASS_LABELS, CLASS_ORDER } from './icons.js';
 
@@ -230,15 +231,23 @@ function scoreAt(i) {
 }
 
 // ------------------------------------------------------------------ rendering
+let lastRenderedFen = null;
+
 function render({ animate = false } = {}) {
   const fen = currentFen();
-  let lastMove = null, badge = null;
+  let lastMove = null, badge = null, moveSan = null, fenBefore = null;
   if (isOffline()) {
-    const m = S.explore.line[S.explore.idx - 1];
+    const ex = S.explore;
+    const m = ex.line[ex.idx - 1];
     lastMove = { from: m.from, to: m.to };
+    moveSan = m.san;
+    fenBefore = ex.idx > 1 ? ex.line[ex.idx - 2].fen
+      : (ex.branch === 0 ? S.game.startFen : S.game.moves[ex.branch - 1].fenAfter);
   } else if (S.game && S.ply > 0) {
     const m = S.game.moves[S.ply - 1];
     lastMove = { from: m.from, to: m.to };
+    moveSan = m.san;
+    fenBefore = m.fenBefore;
     const rm = S.review?.moves[S.ply - 1];
     if (rm && rm.classification) badge = { square: m.to, cls: rm.classification };
   }
@@ -249,6 +258,13 @@ function render({ animate = false } = {}) {
     if (S.review && !S.running) legal = b.legalMoves();
   } catch { /* ignore */ }
   board.setPosition(fen, { lastMove, badge, animate, check: inCheck });
+  // Sound only when the board moved forward by exactly one move (step, click, own move).
+  if (moveSan && fenBefore && lastRenderedFen === fenBefore && fen !== lastRenderedFen) {
+    let gameOver = false;
+    try { gameOver = !!new Board(fen).outcome(); } catch { /* ignore */ }
+    playMoveSound(moveSan, { gameOver });
+  }
+  lastRenderedFen = fen;
   board.setLegal(legal);
 
   graph.setCursor(S.game ? (isOffline() ? S.explore.branch : S.ply) : null);
@@ -981,6 +997,20 @@ function bind() {
     if (S.reviewCtrl) { S.reviewCtrl.abort(); S.reviewCtrl = null; setRunning(false); }
     resetToStart();
   });
+  const soundBtn = $('soundBtn');
+  const renderSoundBtn = () => {
+    const onNow = isSoundOn();
+    soundBtn.classList.toggle('off', !onNow);
+    soundBtn.title = onNow ? 'Move sounds on (M)' : 'Move sounds off (M)';
+    soundBtn.setAttribute('aria-pressed', onNow ? 'true' : 'false');
+  };
+  const toggleSound = () => { setSoundOn(!isSoundOn()); renderSoundBtn(); };
+  soundBtn.addEventListener('click', toggleSound);
+  document.addEventListener('keydown', (e) => {
+    if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey
+        && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) toggleSound();
+  });
+  renderSoundBtn();
   $('btnFirst').addEventListener('click', () => goTo(0));
   $('btnPrev').addEventListener('click', prev);
   $('btnNext').addEventListener('click', next);

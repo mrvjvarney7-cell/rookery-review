@@ -638,3 +638,15 @@ select option { background: #262522; }
   .theme-btn span { display: none; }
   .theme-btn { margin-right: 8px; }
 }
+
+/* ---------------------------------------------------------------- sound toggle */
+.sound-btn {
+  display: inline-flex; align-items: center; justify-content: center; margin-right: 8px;
+  width: 34px; height: 32px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel-3); color: var(--text-2); cursor: pointer;
+}
+.sound-btn:hover { color: var(--text); }
+.sound-btn .snd-off { display: none; }
+.sound-btn.off .snd-on { display: none; }
+.sound-btn.off .snd-off { display: block; }
+.sound-btn.off { color: var(--text-3); }
