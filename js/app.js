@@ -359,7 +359,8 @@ function renderPlayers() {
   };
   const top = S.orientation === 'white' ? 'b' : 'w';
   $('playerTop').innerHTML = bar(top);
-  $('playerBottom').innerHTML = bar(top === 'w' ? 'b' : 'w');
+  $('playerBottom').innerHTML = bar(top === 'w' ? 'b' : 'w')
+    + `<button type="button" class="board-flip" data-flip title="Flip board (F)" aria-label="Flip board">${uiIcon('flip')}<span>Flip</span></button>`;
 }
 
 // ---------------------------------------------------------------- coach
@@ -1016,6 +1017,7 @@ function bind() {
   $('btnNext').addEventListener('click', next);
   $('btnLast').addEventListener('click', () => goTo(totalPlies()));
   $('btnFlip').addEventListener('click', flip);
+  $('playerBottom').addEventListener('click', (e) => { if (e.target.closest('[data-flip]')) flip(); });
   $('btnBest').addEventListener('click', toggleBest);
   $('btnLines').addEventListener('click', () => {
     S.showLines = !S.showLines;
