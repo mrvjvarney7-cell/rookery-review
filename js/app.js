@@ -5,6 +5,7 @@ import { Engine, runReview } from './engine.js';
 import { fetchRecentGames } from './games.js';
 import { reviewGame } from './analysis.js';
 import { BoardView } from './board.js';
+import { initThemes } from './themes.js';
 import { EvalGraph } from './graph.js';
 import { icon, uiIcon, logoSvg, coachSvg, svgUrl, CLASS_COLORS, CLASS_LABELS, CLASS_ORDER } from './icons.js';
 
@@ -179,6 +180,7 @@ async function getEngine(kind, onProgress) {
 }
 
 // ------------------------------------------------------------------ board / graph
+initThemes($('themeBtn'));   // before the board draws pieces: sets the piece style
 const board = new BoardView($('board'), { onMove: (m, info) => playMove(m, info?.dragged) });
 
 const graph = new EvalGraph($('graphWrap'), {

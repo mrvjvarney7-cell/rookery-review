@@ -6,10 +6,29 @@
 // Every piece is built from a few simple parts drawn in order:
 //   f = filled body with outline, d = detail stroke (no fill), e = small detail dot.
 
-const COLORS = {
-  w: { g1: '#ffffff', g2: '#e4d9c2', stroke: '#1e1c1a', detail: '#1e1c1a' },
-  b: { g1: '#5a544d', g2: '#211f1c', stroke: '#0c0b0a', detail: '#ece5d5' },
+// Colour styles for the same shapes (Settings > Pieces). g1/g2 = body gradient.
+export const PIECE_STYLES = {
+  classic: { name: 'Classic',
+    w: { g1: '#ffffff', g2: '#e4d9c2', stroke: '#1e1c1a', detail: '#1e1c1a' },
+    b: { g1: '#5a544d', g2: '#211f1c', stroke: '#0c0b0a', detail: '#ece5d5' } },
+  ivory: { name: 'Ivory',
+    w: { g1: '#fffdf6', g2: '#efe1c4', stroke: '#3b2c1c', detail: '#3b2c1c' },
+    b: { g1: '#3d352d', g2: '#110e0b', stroke: '#050403', detail: '#d9c7a2' } },
+  wood: { name: 'Wood',
+    w: { g1: '#f6deb0', g2: '#d3a160', stroke: '#4a2e14', detail: '#4a2e14' },
+    b: { g1: '#91603a', g2: '#45250f', stroke: '#1f1006', detail: '#f1d3a1' } },
+  flat: { name: 'Flat',
+    w: { g1: '#fafafa', g2: '#fafafa', stroke: '#222222', detail: '#222222' },
+    b: { g1: '#2c2c2c', g2: '#2c2c2c', stroke: '#111111', detail: '#f2f2f2' } },
+  glacier: { name: 'Glacier',
+    w: { g1: '#ffffff', g2: '#cfe2f2', stroke: '#1b2a39', detail: '#1b2a39' },
+    b: { g1: '#41607f', g2: '#15263a', stroke: '#08111b', detail: '#dcebf8' } },
 };
+let COLORS = PIECE_STYLES.classic;
+export function setPieceStyle(key) {
+  COLORS = PIECE_STYLES[key] || PIECE_STYLES.classic;
+  cache.clear();
+}
 
 // Shared plinth (y 34.5 .. 39).
 const BASE = 'M10 39h25v-1.5c0-1.6-1.3-2.7-3-3H13c-1.7.3-3 1.4-3 3z';
@@ -68,11 +87,11 @@ function part([kind, data], c) {
   return '';
 }
 
-export function pieceSvg(code) {
+export function pieceSvg(code, styleKey) {
   const color = code[0] === 'b' ? 'b' : 'w';
   const shape = SHAPES[code[1]?.toUpperCase()];
   if (!shape) return '';
-  const c = COLORS[color];
+  const c = (styleKey ? PIECE_STYLES[styleKey] || COLORS : COLORS)[color];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">`
     + `<defs><linearGradient id="g" x1="0.15" y1="0" x2="0.85" y2="1">`
     + `<stop offset="0" stop-color="${c.g1}"/><stop offset="1" stop-color="${c.g2}"/></linearGradient></defs>`
