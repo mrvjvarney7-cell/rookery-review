@@ -79,6 +79,93 @@ const SHAPES = {
   ],
 };
 
+// ---------------------------------------------------------------- Minimal (geometric)
+const M_BASE = 'M11 39.5h23a1.5 1.5 0 0 0 1.5-1.5v-1.5a1.5 1.5 0 0 0-1.5-1.5H11a1.5 1.5 0 0 0-1.5 1.5V38a1.5 1.5 0 0 0 1.5 1.5z';
+const MINIMAL = {
+  P: [['f', 'M17 35l3-11.5h5L28 35z'], ['fc', [22.5, 17, 5.5]], ['f', M_BASE]],
+  R: [['f', 'M15 35V19h15v16z'], ['f', 'M12.5 19.5V10h4.5v3.5h3.3V10h4.4v3.5h3.3V10h4.5v9.5z'], ['f', M_BASE],
+      ['d', 'M15.5 27h14']],
+  B: [['f', 'M19 35l1.5-8h4l1.5 8z'],
+      ['f', 'M22.5 7.5c5 3.8 8 8.3 8 12.6c0 4.1-3.4 6.9-8 6.9s-8-2.8-8-6.9c0-4.3 3-8.8 8-12.6z'],
+      ['fc', [22.5, 6, 2]], ['d', 'M26 13.5l-4.6 5.8'], ['f', M_BASE]],
+  N: [['f', 'M15 35l1.5-8.2-5.3-1.5-1.8-4.1 2.8-3.4 7.2-6.6 1.4-5 3.4 4.2c5.8 1.6 9.7 7.3 9.2 15.2L32.6 35z'],
+      ['e', [18.8, 15.8, 1.4]], ['d', 'M29.4 31.5c.9-6.5-.6-12.6-5.4-16'], ['f', M_BASE]],
+  Q: [['f', 'M14.5 35l1.8-11.5h12.4L30.5 35z'],
+      ['f', 'M13.5 23.5L10.5 13.5l5.8 4.6 2.7-7.6 3.5 6.6 3.5-6.6 2.7 7.6 5.8-4.6-3 10z'],
+      ['fc', [10.5, 12.5, 2]], ['fc', [19, 9.5, 2]], ['fc', [26, 9.5, 2]], ['fc', [34.5, 12.5, 2]],
+      ['d', 'M16 29h13'], ['f', M_BASE]],
+  K: [['f', 'M14.5 35l1.8-12.5h12.4L30.5 35z'], ['f', 'M12.5 22.5c0-5.2 4.3-8.5 10-8.5s10 3.3 10 8.5z'],
+      ['f', 'M21.2 3.5h2.6v3.2h3.2v2.6h-3.2V14h-2.6V9.3H18V6.7h3.2z'], ['d', 'M16 29h13'], ['f', M_BASE]],
+};
+
+// ---------------------------------------------------------------- Pixel (8-bit)
+// Silhouettes on a 16x15 grid: x = body, d = detail. The outline is added around the body
+// automatically and the right half of the body is drawn in the shade colour.
+const PIXEL = {
+  P: ['................', '................', '................', '......xxxx......', '.....xxxxxx.....',
+      '.....xxxxxx.....', '......xxxx......', '......xxxx......', '......xxxx......', '.....xxxxxx.....',
+      '....xxxxxxxx....', '...xxxxxxxxxx...', '...xxxxxxxxxx...', '................', '................'],
+  R: ['................', '..xxx.xxxx.xxx..', '..xxxxxxxxxxxx..', '...xxxxxxxxxx...', '....xxxxxxxx....',
+      '....xddddddx....', '....xxxxxxxx....', '....xxxxxxxx....', '....xxxxxxxx....', '....xxxxxxxx....',
+      '...xxxxxxxxxx...', '..xxxxxxxxxxxx..', '..xxxxxxxxxxxx..', '................', '................'],
+  N: ['................', '.......x........', '......xxx.......', '.....xxxxxx.....', '....xxdxxxxx....',
+      '...xxxxxxxxxx...', '..xxxxxxxxxxx...', '..xxx..xxxxxxx..', '.......xxxxxxx..', '......xxxxxxxx..',
+      '.....xxxxxxxxx..', '.....xxxxxxxx...', '...xxxxxxxxxxx..', '..xxxxxxxxxxxx..', '................'],
+  B: ['.......xx.......', '......xxxx......', '.....xxxxdx.....', '.....xxxdxx.....', '.....xxdxxx.....',
+      '......xxxx......', '.......xx.......', '......xxxx......', '.......xx.......', '......xxxx......',
+      '.....xxxxxx.....', '...xxxxxxxxxx...', '...xxxxxxxxxx...', '................', '................'],
+  Q: ['..x..x.xx.x..x..', '..x..x.xx.x..x..', '..xx.xxxxxx.xx..', '..xxxxxxxxxxxx..', '...xxxxxxxxxx...',
+      '....xddddddx....', '.....xxxxxx.....', '.....xxxxxx.....', '.....xxxxxx.....', '....xxxxxxxx....',
+      '...xxxxxxxxxx...', '..xxxxxxxxxxxx..', '..xxxxxxxxxxxx..', '................', '................'],
+  K: ['.......xx.......', '.....xxxxxx.....', '.......xx.......', '....xxxxxxxx....', '...xxxxxxxxxx...',
+      '...xxxxxxxxxx...', '....xddddddx....', '.....xxxxxx.....', '.....xxxxxx.....', '....xxxxxxxx....',
+      '...xxxxxxxxxx...', '..xxxxxxxxxxxx..', '..xxxxxxxxxxxx..', '................', '................'],
+};
+
+function pixelSvg(rows, c) {
+  const H = rows.length, W = 16;
+  const at = (x, y) => (y >= 0 && y < H && x >= 0 && x < W ? rows[y][x] : '.');
+  const rects = { o: [], x: [], s: [], d: [] };
+  for (let y = -1; y <= H; y++) {
+    for (let x = -1; x <= W; x++) {
+      const ch = at(x, y);
+      if (ch === '.') {
+        const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at(x + dx, y + dy) !== '.');
+        if (near) rects.o.push([x, y]);
+      } else if (ch === 'd') rects.d.push([x, y]);
+      else rects[x >= 8 ? 's' : 'x'].push([x, y]);
+    }
+  }
+  const draw = (list, fill) => list.map(([x, y]) => `<rect x="${x + 1}" y="${y + 1}" width="1.02" height="1.02" fill="${fill}"/>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -4 20 20" shape-rendering="crispEdges">`
+    + draw(rects.o, c.stroke) + draw(rects.x, c.g1) + draw(rects.s, c.g2) + draw(rects.d, c.detail) + `</svg>`;
+}
+
+// ---------------------------------------------------------------- Letters
+function lettersSvg(type, color, c) {
+  const letter = { K: 'K', Q: 'Q', R: 'R', B: 'B', N: 'N', P: 'P' }[type];
+  const ink = color === 'w' ? c.stroke : c.detail;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">`
+    + `<defs><linearGradient id="g" x1="0.15" y1="0" x2="0.85" y2="1">`
+    + `<stop offset="0" stop-color="${c.g1}"/><stop offset="1" stop-color="${c.g2}"/></linearGradient></defs>`
+    + `<circle cx="22.5" cy="22.5" r="17" fill="url(#g)" stroke="${c.stroke}" stroke-width="2"/>`
+    + `<text x="22.5" y="23.5" text-anchor="middle" dominant-baseline="central" fill="${ink}" `
+    + `font-family="Segoe UI, Helvetica, Arial, sans-serif" font-weight="800" font-size="${type === 'P' ? 18 : 21}">${letter}</text></svg>`;
+}
+
+// ---------------------------------------------------------------- sets
+export const PIECE_SETS = {
+  staunton: { name: 'Staunton' },
+  minimal: { name: 'Minimal' },
+  pixel: { name: 'Pixel' },
+  letters: { name: 'Letters' },
+};
+let SET = 'staunton';
+export function setPieceSet(key) {
+  SET = PIECE_SETS[key] ? key : 'staunton';
+  cache.clear();
+}
+
 function part([kind, data], c) {
   if (kind === 'f') return `<path d="${data}" fill="url(#g)" stroke="${c.stroke}" stroke-width="1.5"/>`;
   if (kind === 'fc') return `<circle cx="${data[0]}" cy="${data[1]}" r="${data[2]}" fill="url(#g)" stroke="${c.stroke}" stroke-width="1.5"/>`;
@@ -87,11 +174,15 @@ function part([kind, data], c) {
   return '';
 }
 
-export function pieceSvg(code, styleKey) {
+export function pieceSvg(code, styleKey, setKey) {
   const color = code[0] === 'b' ? 'b' : 'w';
-  const shape = SHAPES[code[1]?.toUpperCase()];
-  if (!shape) return '';
+  const type = code[1]?.toUpperCase();
+  if (!SHAPES[type]) return '';
   const c = (styleKey ? PIECE_STYLES[styleKey] || COLORS : COLORS)[color];
+  const set = setKey && PIECE_SETS[setKey] ? setKey : SET;
+  if (set === 'pixel') return pixelSvg(PIXEL[type], c);
+  if (set === 'letters') return lettersSvg(type, color, c);
+  const shape = (set === 'minimal' ? MINIMAL : SHAPES)[type];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">`
     + `<defs><linearGradient id="g" x1="0.15" y1="0" x2="0.85" y2="1">`
     + `<stop offset="0" stop-color="${c.g1}"/><stop offset="1" stop-color="${c.g2}"/></linearGradient></defs>`

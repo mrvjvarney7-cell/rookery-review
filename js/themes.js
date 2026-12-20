@@ -3,7 +3,7 @@
 //
 //   initThemes(buttonEl)   applies the saved choice and wires the gear button's menu
 
-import { PIECE_STYLES, setPieceStyle, pieceUrl, pieceSvg } from './pieces.js';
+import { PIECE_STYLES, PIECE_SETS, setPieceStyle, setPieceSet, pieceUrl, pieceSvg } from './pieces.js';
 
 export const BOARD_THEMES = {
   green:    { name: 'Green',    light: '#ebecd0', dark: '#739552', hl: 'rgba(255, 255, 51, .5)' },
@@ -26,7 +26,7 @@ export const APP_THEMES = {
 };
 
 const KEY = 'rookery-review-theme';
-const DEFAULTS = { board: 'green', pieces: 'classic', app: 'dark' };
+const DEFAULTS = { board: 'green', set: 'staunton', pieces: 'classic', app: 'dark' };
 
 function load() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
@@ -47,6 +47,7 @@ export function applyTheme(s = state) {
   root.setProperty('--panel', a.panel);
   root.setProperty('--panel-2', a.panel2);
   root.setProperty('--panel-3', a.panel3);
+  setPieceSet(PIECE_SETS[s.set] ? s.set : 'staunton');
   setPieceStyle(PIECE_STYLES[s.pieces] ? s.pieces : 'classic');
   // Pieces already on the page (board, promotion picker) keep their data URL: refresh them.
   document.querySelectorAll('.piece[data-p]').forEach((el) => {
@@ -63,9 +64,14 @@ function buildMenu(menu) {
       <span class="th-sw" style="--l:${t.light};--d:${t.dark}"><i></i><i></i><i></i><i></i></span>
       <span class="th-name">${t.name}</span>
     </button>`).join('');
+  const setItems = Object.entries(PIECE_SETS).map(([k, t]) => `
+    <button type="button" class="th-opt th-pieces" data-kind="set" data-key="${k}" title="${t.name}">
+      <span class="th-pc"><img alt="" src="${svgData(pieceSvg('wN', state.pieces, k))}"><img alt="" src="${svgData(pieceSvg('bQ', state.pieces, k))}"></span>
+      <span class="th-name">${t.name}</span>
+    </button>`).join('');
   const pieceItems = Object.entries(PIECE_STYLES).map(([k, t]) => `
     <button type="button" class="th-opt th-pieces" data-kind="pieces" data-key="${k}" title="${t.name}">
-      <span class="th-pc"><img alt="" src="${svgData(pieceSvg('wN', k))}"><img alt="" src="${svgData(pieceSvg('bN', k))}"></span>
+      <span class="th-pc"><img alt="" src="${svgData(pieceSvg('wN', k, state.set))}"><img alt="" src="${svgData(pieceSvg('bN', k, state.set))}"></span>
       <span class="th-name">${t.name}</span>
     </button>`).join('');
   const appItems = Object.entries(APP_THEMES).map(([k, t]) => `
@@ -76,7 +82,8 @@ function buildMenu(menu) {
   menu.innerHTML = `
     <div class="th-head">Themes<button type="button" class="th-reset" data-reset>Reset</button></div>
     <div class="th-sec">Board</div><div class="th-grid">${boardItems}</div>
-    <div class="th-sec">Pieces</div><div class="th-grid">${pieceItems}</div>
+    <div class="th-sec">Piece design</div><div class="th-grid th-grid-4">${setItems}</div>
+    <div class="th-sec">Piece colours</div><div class="th-grid">${pieceItems}</div>
     <div class="th-sec">Background</div><div class="th-grid th-grid-4">${appItems}</div>`;
 }
 
@@ -121,6 +128,7 @@ export function initThemes(button) {
     }
     save(state);
     applyTheme();
+    buildMenu(menu);      // previews follow the chosen design / colours
     markActive(menu);
   });
   document.addEventListener('click', () => { if (!menu.hidden) close(); });
