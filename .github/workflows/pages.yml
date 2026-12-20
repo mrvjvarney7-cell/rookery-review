@@ -1,0 +1,52 @@
+name: Deploy Rookery Review to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  STOCKFISH_JS_VERSION: "19.0.2"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Stockfish 19 WebAssembly builds are ~100 MB, so they are not committed:
+      # they are fetched from the official stockfish.js npm package at deploy time.
+      - name: Fetch Stockfish 19 (stockfish.js) engines
+        run: |
+          mkdir -p /tmp/sf engine
+          curl -fsSL "https://registry.npmjs.org/stockfish/-/stockfish-${STOCKFISH_JS_VERSION}.tgz" -o /tmp/sf/sf.tgz
+          tar -xzf /tmp/sf/sf.tgz -C /tmp/sf
+          cp /tmp/sf/package/bin/stockfish-19-lite-single.js /tmp/sf/package/bin/stockfish-19-lite-single.wasm \
+             /tmp/sf/package/bin/stockfish-19-single.js /tmp/sf/package/bin/stockfish-19-single.wasm \
+             engine/
+          cp /tmp/sf/package/Copying.txt engine/COPYING.txt
+          ls -la engine
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

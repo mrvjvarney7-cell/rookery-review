@@ -1,0 +1,68 @@
+import { test, assertEqual, assertDeepEqual } from './harness.js';
+import { parseChessComArchive, parseLichessNdjson, formatChessComTimeControl } from '../js/games.js';
+import { parsePgn } from '../js/chess.js';
+
+const PGN_A = '[Event "Live Chess"]\n[White "alpha"]\n[Black "beta"]\n[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0';
+const PGN_B = '[Event "Live Chess"]\n[White "beta"]\n[Black "alpha"]\n[Result "1/2-1/2"]\n\n1. d4 d5 1/2-1/2';
+
+const CHESSCOM = {
+  games: [
+    { url: 'https://www.chess.com/game/live/1', pgn: PGN_A, time_control: '600', end_time: 1700000000,
+      rules: 'chess', white: { username: 'alpha', rating: 1500, result: 'win' },
+      black: { username: 'beta', rating: 1480, result: 'checkmated' } },
+    { url: 'https://www.chess.com/game/live/2', pgn: PGN_B, time_control: '180+2', end_time: 1700100000,
+      rules: 'chess', white: { username: 'beta', rating: 1490, result: 'agreed' },
+      black: { username: 'alpha', rating: 1510, result: 'agreed' } },
+    { url: 'https://www.chess.com/game/live/3', pgn: PGN_B, time_control: '600', end_time: 1700200000,
+      rules: 'chess960', white: { username: 'x', rating: 1 }, black: { username: 'y', rating: 1 } },
+    { url: 'https://www.chess.com/game/daily/4', time_control: '1/86400', end_time: 1700300000, rules: 'chess',
+      white: { username: 'nopgn' }, black: { username: 'nopgn2' } },
+  ],
+};
+
+test('Chess.com archive parsing: newest first, standard only, fields', () => {
+  const games = parseChessComArchive(CHESSCOM);
+  assertEqual(games.length, 2);
+  assertDeepEqual(games.map((g) => g.url), ['https://www.chess.com/game/live/2', 'https://www.chess.com/game/live/1']);
+  const g = games[1];
+  assertDeepEqual({ ...g, pgn: undefined }, {
+    pgn: undefined, white: 'alpha', black: 'beta', whiteElo: 1500, blackElo: 1480, result: '1-0',
+    date: '2023-11-14', timeControl: '10+0', url: 'https://www.chess.com/game/live/1',
+  });
+  assertEqual(games[0].result, '1/2-1/2');
+  assertEqual(games[0].timeControl, '3+2');
+  assertEqual(parsePgn(g.pgn).moves.length, 7);
+  assertDeepEqual(parseChessComArchive({}), []);
+});
+
+test('Chess.com time control formatting', () => {
+  assertEqual(formatChessComTimeControl('60'), '1+0');
+  assertEqual(formatChessComTimeControl('30'), '30s+0');
+  assertEqual(formatChessComTimeControl('900+10'), '15+10');
+  assertEqual(formatChessComTimeControl('1/259200'), '3 days/move');
+});
+
+test('Lichess NDJSON parsing', () => {
+  const lines = [
+    { id: 'abcd1234', variant: 'standard', speed: 'blitz', status: 'mate', winner: 'white', createdAt: 1700000000000,
+      players: { white: { user: { name: 'Alpha' }, rating: 1800 }, black: { user: { name: 'Beta' }, rating: 1750 } },
+      clock: { initial: 180, increment: 2 }, pgn: PGN_A },
+    { id: 'efgh5678', variant: 'standard', speed: 'rapid', status: 'draw', createdAt: 1700500000000,
+      players: { white: { user: { name: 'Beta' }, rating: 1760 }, black: { aiLevel: 3 } },
+      clock: { initial: 600, increment: 0 }, pgn: PGN_B.replace('[Result "1/2-1/2"]\n', '') },
+    { id: 'zzzz', variant: 'atomic', pgn: PGN_B, createdAt: 1700600000000, players: {} },
+  ];
+  const text = lines.map((l) => JSON.stringify(l)).join('\n') + '\n\nnot json\n';
+  const games = parseLichessNdjson(text);
+  assertEqual(games.length, 2);
+  assertEqual(games[0].url, 'https://lichess.org/efgh5678');
+  assertEqual(games[0].black, 'Stockfish level 3');
+  assertEqual(games[0].blackElo, null);
+  assertEqual(games[0].result, '1/2-1/2');
+  assertEqual(games[0].timeControl, '10+0');
+  assertDeepEqual({ ...games[1], pgn: undefined }, {
+    pgn: undefined, white: 'Alpha', black: 'Beta', whiteElo: 1800, blackElo: 1750, result: '1-0',
+    date: '2023-11-14', timeControl: '3+2', url: 'https://lichess.org/abcd1234',
+  });
+  assertDeepEqual(parseLichessNdjson(''), []);
+});

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rookery Review tests</title>
+<style>
+  body { background: #302e2b; color: #ffffffde; font: 14px/1.45 system-ui, sans-serif; margin: 24px; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  #summary { font-weight: 600; margin-bottom: 12px; }
+  .pass { color: #81b64c; } .fail { color: #fa412d; } .skip { color: #f7c631; }
+  .mod { margin-top: 14px; font-weight: 600; }
+  .row { margin-left: 12px; }
+  pre { margin: 2px 0 6px 28px; white-space: pre-wrap; color: #ffa459; }
+</style>
+</head>
+<body>
+<h1>Rookery Review — tests</h1>
+<div id="summary">Running…</div>
+<div id="out"></div>
+<script type="module">
+// ---- Test modules: add new ones here (paths relative to this file). ----
+const MODULES = [
+  './chess.test.js',
+  './games.test.js',
+  './engine.test.js',
+  './openings.test.js',
+  './analysis.test.js',
+];
+// -------------------------------------------------------------------------
+
+import { registry, setModule } from './harness.js';
+
+const out = document.getElementById('out');
+const summary = document.getElementById('summary');
+const params = new URLSearchParams(location.search);
+const only = params.get('only');            // ?only=chess  runs modules whose path contains "chess"
+let pass = 0, fail = 0;
+const failures = [];
+
+function line(cls, text, detail) {
+  const d = document.createElement('div');
+  d.className = 'row ' + cls;
+  d.textContent = text;
+  out.appendChild(d);
+  if (detail) { const p = document.createElement('pre'); p.textContent = detail; out.appendChild(p); }
+}
+
+function withTimeout(promise, ms) {
+  let t;
+  return Promise.race([promise, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(`timed out after ${ms} ms`)), ms); })])
+    .finally(() => clearTimeout(t));
+}
+
+for (const path of MODULES) {
+  if (only && !path.includes(only)) continue;
+  const h = document.createElement('div');
+  h.className = 'mod';
+  h.textContent = path;
+  out.appendChild(h);
+  const start = registry.length;
+  setModule(path);
+  try {
+    await import(path);
+  } catch (e) {
+    fail++;
+    failures.push(`${path}: import failed: ${e.message}`);
+    line('fail', '✕ import failed', e.stack || e.message);
+    continue;
+  }
+  for (const t of registry.slice(start)) {
+    summary.textContent = `Running ${path} — ${t.name} (pass ${pass}, fail ${fail})`;
+    const t0 = performance.now();
+    try {
+      await withTimeout(Promise.resolve().then(t.fn), t.timeout);
+      pass++;
+      line('pass', `✓ ${t.name}  (${Math.round(performance.now() - t0)} ms)`);
+    } catch (e) {
+      fail++;
+      failures.push(`${path} › ${t.name}: ${e.message}`);
+      line('fail', `✕ ${t.name}`, e.stack || e.message);
+    }
+  }
+}
+
+summary.innerHTML = `<span class="${fail ? 'fail' : 'pass'}">${fail ? 'FAIL' : 'PASS'}</span> — ${pass} passed, ${fail} failed`;
+window.testResults = { pass, fail, failures };
+if (failures.length) console.error('Test failures:\n' + failures.join('\n'));
+document.title = fail ? `FAIL ${fail}` : `PASS ${pass}`;
+</script>
+</body>
+</html>
