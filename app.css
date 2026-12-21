@@ -686,3 +686,29 @@ select option { background: #262522; }
 .ex-facts li { font-size: 12.5px; color: var(--text-2); line-height: 1.45; padding-left: 12px; position: relative; }
 .ex-facts li::before { content: "·"; position: absolute; left: 2px; font-weight: 800; }
 .ex-note { margin: 4px 0 0; font-size: 11.5px; color: var(--text-2); line-height: 1.45; opacity: .85; }
+
+/* ---------------------------------------------------------------- Rookie */
+.coach-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.coach-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; border-radius: 6px; }
+.bubble .btn-primary.coach-btn { padding: 6px 12px; }
+.bubble .spinner { vertical-align: -2px; margin-right: 4px; }
+.ex-rookie { display: flex; gap: 10px; align-items: flex-start; }
+.ex-av, .rn-av { flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; }
+.ex-av svg, .rn-av svg { display: block; }
+.ex-rookie .ex-summary { background: #fff; color: #312e2b; border-radius: 9px; padding: 8px 11px; position: relative; flex: 1; }
+.ex-rookie .ex-summary::before { content: ""; position: absolute; left: -6px; top: 10px; border: 6px solid transparent; border-left: 0; border-right-color: #fff; }
+.rookie-notes { background: var(--panel-2); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.rn-head { display: flex; align-items: center; gap: 9px; }
+.rn-head b { display: block; font-size: 14px; }
+.rn-head small { display: block; font-size: 11.5px; color: var(--text-2); }
+.rn-list, .rn-tips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.rn-item { display: flex; align-items: center; gap: 6px; }
+.rn-go {
+  flex: 1; display: flex; gap: 8px; align-items: flex-start; text-align: left; border: 0; cursor: pointer;
+  background: var(--panel-3); color: var(--text); font: inherit; font-size: 13px; line-height: 1.4; padding: 7px 9px; border-radius: 6px;
+}
+.rn-go:hover { filter: brightness(1.15); }
+.rn-go svg { flex: none; margin-top: 1px; }
+.rn-retry { flex: none; padding: 6px 10px; font-size: 12.5px; }
+.rn-tips li { font-size: 12.5px; color: var(--text-2); line-height: 1.4; padding-left: 12px; position: relative; }
+.rn-tips li::before { content: "·"; position: absolute; left: 2px; font-weight: 800; }

@@ -72,3 +72,22 @@ test('explain: start position, verdicts, bad input', () => {
   assertEqual(explainPosition('not a fen', null), null);
   assertEqual(joinList(['a', 'b', 'c']), 'a, b and c');
 });
+
+// Gukesh v Sindarov-style ending, White to move after ...Qd2: no fake threats, real pluses.
+test('explain: no false threats; space and fixed pawns count', () => {
+  const ex = explainPosition('3rk3/5p1p/p3p1pP/1p2P1P1/P1p5/2P1QPK1/1P1q4/R7 w - - 0 32', { score: { cp: 234 }, pv: [] });
+  assertEqual(ex.side, 'w');
+  assert(!all(ex).some((r) => /under attack from the queen on d2/.test(r.text)), 'queen that can be taken is no threat');
+  assert(!all(ex).some((r) => /pawn on a4 is attacked/.test(r.text)), 'pawn tension is not a tie');
+  const space = find(ex, /pawns on e5, g5 and h6 reach deep/);
+  assert(space && space.side === 'w', 'space');
+  const fixed = find(ex, /pawn on h7 is fixed/);
+  assert(fixed && fixed.side === 'w', 'fixed h7 pawn');
+  assert(/more space/.test(ex.summary), ex.summary);
+});
+
+test('explain: summary when no rule of thumb favours the better side', () => {
+  const ex = explainPosition(STARTPOS, { score: { cp: 150 }, pv: [] });
+  assertEqual(ex.side, 'w');
+  assert(/None of the usual rules of thumb favour White/.test(ex.summary), ex.summary);
+});

@@ -3,7 +3,7 @@
 Chess game review in the browser with Stockfish 19 (WebAssembly). Paste a PGN or load
 recent games by Chess.com / Lichess username, and every move is classified (Brilliant,
 Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder), with accuracy,
-an estimated game rating, an eval graph, a coach panel (with Rookie the rook), an Explain tab that gives plain-English reasons for the evaluation and live engine lines.
+an estimated game rating, an eval graph, a coach, Rookie the rook, who lets you retry your mistakes and writes notes on each game, an Explain tab that gives plain-English reasons for the evaluation and live engine lines.
 
 It is a static site: no server, no build step.
 

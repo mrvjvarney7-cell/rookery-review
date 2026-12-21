@@ -5,6 +5,7 @@ import { Engine, runReview } from './engine.js';
 import { fetchRecentGames } from './games.js';
 import { reviewGame } from './analysis.js';
 import { explainPosition } from './explain.js';
+import { rookieNotes, judgeRetry, RETRY_CLASSES, povWin } from './rookie.js';
 import { BoardView } from './board.js';
 import { initThemes } from './themes.js';
 import { playMoveSound, isSoundOn, setSoundOn } from './sounds.js';
@@ -54,6 +55,7 @@ const S = {
   barScore: null,
   userHint: null,      // username used to load games (for auto orientation)
   games: [],
+  retry: null,         // Rookie's retry challenge: {ply, fen, color, bestUci, ..., status}
 };
 
 const engines = { review: null, live: null, flavor: null };
@@ -236,6 +238,7 @@ let lastRenderedFen = null;
 
 function render({ animate = false } = {}) {
   const fen = currentFen();
+  if (S.retry && fen !== S.retry.fen && fen !== S.retry.doneFen) endRetry();
   let lastMove = null, badge = null, moveSan = null, fenBefore = null;
   if (isOffline()) {
     const ex = S.explore;
@@ -282,6 +285,7 @@ function render({ animate = false } = {}) {
 
 function renderArrows() {
   const arrows = [];
+  if (retryWaiting()) { board.setArrows(arrows); return; }
   if (S.showBest) {
     if (isOffline()) {
       const l = S.live && S.live.fen === currentFen() && S.live.lines[0];
@@ -386,6 +390,7 @@ function renderCoach() {
   }
   if (!S.game || !S.review) { el.innerHTML = coachHtml('<span class="bh-title">Ready when you are</span>', ''); return; }
   const fen = currentFen();
+  if (S.retry) { el.innerHTML = retryBubble(); return; }
 
   if (isOffline()) {
     const live = S.live && S.live.fen === fen ? S.live : null;
@@ -420,7 +425,174 @@ function renderCoach() {
     const line = (rm.bestPvSan && rm.bestPvSan.length ? rm.bestPvSan : [rm.bestSan]).slice(0, 6).join(' ');
     extra = `<div class="best-line">${icon('best', 16)}<span>Best line: <b>${esc(line)}</b></span></div>`;
   }
+  if (RETRY_CLASSES.has(cls) && rm.bestUci) {
+    extra += `<div class="coach-acts"><button type="button" class="btn-secondary coach-btn" data-act="retry" data-ply="${S.ply}">${uiIcon('flip', 15)} Retry with Rookie</button></div>`;
+  }
   el.innerHTML = coachHtml(head, esc(rm.comment || ''), extra);
+}
+
+// ---------------------------------------------------------------- Rookie's retry challenge
+const RETRY_DEPTH = 16;
+const RETRY_LABEL = { inaccuracy: 'an inaccuracy', mistake: 'a mistake', miss: 'a missed win', blunder: 'a blunder' };
+const PIECE_NAME = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' };
+
+function retryWaiting() { return !!(S.retry && (S.retry.status === 'waiting' || S.retry.status === 'checking')); }
+
+function nextRetryPly(after, color) {
+  const rm = S.review?.moves || [];
+  for (let i = after; i < rm.length; i++) if (rm[i].color === color && RETRY_CLASSES.has(rm[i].classification) && rm[i].bestUci) return i + 1;
+  return 0;
+}
+
+/** Leave retry mode, turning the board back if the retry turned it. */
+function endRetry() {
+  const R = S.retry;
+  S.retry = null;
+  board.setMarks(null);
+  if (R && R.prevOrientation && R.prevOrientation !== S.orientation) {
+    S.orientation = R.prevOrientation;
+    board.setOrientation(S.orientation);
+    renderPlayers();
+    renderEvalBar();
+  }
+}
+
+function startRetry(ply) {
+  const rm = S.review?.moves[ply - 1], gm = S.game?.moves[ply - 1];
+  if (!rm || !gm || !rm.bestUci || S.running) return;
+  const prevOrientation = S.retry ? S.retry.prevOrientation : S.orientation;
+  S.retry = null;
+  board.setMarks(null);
+  const fen = ply === 1 ? S.game.startFen : S.game.moves[ply - 2].fenAfter;
+  S.retry = { ply, fen, color: rm.color, cls: rm.classification, bestUci: rm.bestUci, bestSan: rm.bestSan,
+    bestPvSan: rm.bestPvSan || [], playedUci: rm.uci, playedSan: rm.san, winBefore: povWin(rm.winBefore, rm.color),
+    status: 'waiting', msg: '', tries: 0, hinted: false, doneFen: null, prevOrientation };
+  const want = rm.color === 'w' ? 'white' : 'black';
+  if (S.orientation !== want) { S.orientation = want; board.setOrientation(want); }
+  if (S.tab === 'summary') setTab('moves');
+  goTo(ply - 1);
+}
+
+function stopRetry(backToGame = true) {
+  const R = S.retry;
+  endRetry();
+  if (R && backToGame) goTo(R.ply); else render();
+}
+
+function retryBubble() {
+  const R = S.retry, who = R.color === 'w' ? 'White' : 'Black';
+  const btn = (act, label, primary = false) => `<button type="button" class="${primary ? 'btn-primary' : 'btn-secondary'} coach-btn" data-act="${act}">${label}</button>`;
+  let head, body, acts = '';
+  if (R.status === 'solved' || R.status === 'revealed') {
+    head = `<span class="bh-title">${R.status === 'solved' ? 'Nicely done!' : 'Here\'s the answer'}</span>`;
+    body = esc(R.msg);
+    if (R.bestPvSan.length) body += `<div class="best-line">${icon('best', 16)}<span>Best line: <b>${esc(R.bestPvSan.slice(0, 6).join(' '))}</b></span></div>`;
+    const nx = nextRetryPly(R.ply, R.color);
+    acts = (nx ? btn('next', `Next ${who} mistake`, true) : '') + btn('stop', 'Back to the game');
+  } else {
+    head = `<span class="bh-title">Retry: find a better move for ${who}</span>`;
+    body = R.msg ? esc(R.msg)
+      : `In the game ${who} played <b>${esc(R.playedSan)}</b> here, ${RETRY_LABEL[R.cls] || 'an error'}. Play a better move on the board and I'll check it with Stockfish.`;
+    if (R.status === 'checking') body = `<span class="spinner"></span> ${body}`;
+    else acts = (R.hinted ? '' : btn('hint', 'Hint')) + btn('answer', 'Show answer') + btn('stop', 'Stop');
+  }
+  return coachHtml(head, body, acts ? `<div class="coach-acts">${acts}</div>` : '');
+}
+
+async function retryMove(m) {
+  const R = S.retry;
+  if (!R || R.status !== 'waiting') return;
+  const b = new Board(R.fen);
+  const mv = b.move(m.uci);
+  if (!mv) return;
+  const fenAfter = b.fen();
+  R.tries++;
+  let verdict;
+  const base = { uci: mv.uci, san: mv.san, bestUci: R.bestUci, bestSan: R.bestSan, playedUci: R.playedUci };
+  if (mv.uci === R.bestUci || mv.uci === R.playedUci) {
+    verdict = judgeRetry(base);
+  } else {
+    R.status = 'checking';
+    R.msg = `Let me check ${mv.san}…`;
+    render();
+    let lossPct = null;
+    try {
+      stopLive();
+      let sc = terminalScore(fenAfter);
+      if (!sc) {
+        const eng = await getEngine('live');
+        const lines = await eng.analyse(fenAfter, { depth: RETRY_DEPTH, multipv: 1 });
+        sc = lines && lines[0] && lines[0].score;
+      }
+      if (sc) lossPct = Math.max(0, R.winBefore - povWin(winPct(sc), R.color));
+    } catch (e) { console.error(e); }
+    if (S.retry !== R) return;          // the user moved on meanwhile
+    verdict = judgeRetry({ ...base, lossPct });
+  }
+  R.msg = verdict.text;
+  if (verdict.solved) {
+    R.status = 'solved';
+    R.doneFen = fenAfter;
+    board.setMarks(null);
+    pushMove({ fen: fenAfter, san: mv.san, uci: mv.uci, from: mv.from, to: mv.to });
+    render({ animate: true });
+    return;
+  }
+  R.status = 'waiting';
+  if (R.tries >= 2 && !R.hinted) R.msg += ' Stuck? Try the hint.';
+  render();
+}
+
+function retryHint() {
+  const R = S.retry;
+  if (!R || R.status !== 'waiting') return;
+  const from = R.bestUci.slice(0, 2);
+  let piece = 'piece';
+  try { const p = new Board(R.fen).pieceAt(from); if (p) piece = PIECE_NAME[p[1]] || piece; } catch { /* ignore */ }
+  R.hinted = true;
+  R.msg = `Hint: it's a ${piece} move. Look at your ${piece} on ${from}.`;
+  render();
+  board.setMarks([from]);
+}
+
+function retryAnswer() {
+  const R = S.retry;
+  if (!R || R.status !== 'waiting') return;
+  const b = new Board(R.fen);
+  const mv = b.move(R.bestUci);
+  if (!mv) return;
+  R.status = 'revealed';
+  R.doneFen = b.fen();
+  R.msg = `The best move was ${mv.san}.`;
+  board.setMarks(null);
+  pushMove({ fen: R.doneFen, san: mv.san, uci: mv.uci, from: mv.from, to: mv.to });
+  render({ animate: true });
+}
+
+function onCoachClick(e) {
+  const t = e.target.closest('[data-act]');
+  if (!t) return;
+  const act = t.dataset.act;
+  if (act === 'retry') startRetry(parseInt(t.dataset.ply, 10));
+  else if (act === 'hint') retryHint();
+  else if (act === 'answer') retryAnswer();
+  else if (act === 'stop') stopRetry(true);
+  else if (act === 'next') { const R = S.retry; const nx = R && nextRetryPly(R.ply, R.color); if (nx) startRetry(nx); }
+}
+
+// ---------------------------------------------------------------- Rookie's notes (summary)
+function renderRookieNotes() {
+  const el = $('rookieNotes');
+  if (!el) return;
+  if (!S.review || !S.game || !S.game.moves.length) { el.innerHTML = ''; return; }
+  const { moments, tips } = rookieNotes(S.review, S.game, { w: playerInfo('w').name, b: playerInfo('b').name });
+  if (!moments.length && !tips.length) { el.innerHTML = ''; return; }
+  const items = moments.map((m) => `<li class="rn-item"><button type="button" class="rn-go" data-ply="${m.ply}" title="Go to this move">`
+    + `${m.cls && CLASS_LABELS[m.cls] ? icon(m.cls, 20) : ''}<span>${esc(m.text)}</span></button>`
+    + (m.retry ? `<button type="button" class="btn-secondary rn-retry" data-retry="${m.ply}">Retry</button>` : '') + '</li>').join('');
+  el.innerHTML = `<div class="rn-head"><span class="rn-av">${coachSvg(30)}</span><span><b>Rookie's notes</b><small>Click a moment to jump to it</small></span></div>`
+    + (items ? `<ul class="rn-list">${items}</ul>` : '')
+    + (tips.length ? `<ul class="rn-tips">${tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
 }
 
 // ---------------------------------------------------------------- move list
@@ -526,6 +698,7 @@ function renderSummary() {
       + `<div class="acc-rating">${rating != null ? `<span>Game rating</span><b>${esc(rating)}</b>` : ''}</div></div>`;
   };
   $('accCards').innerHTML = card('w') + card('b');
+  renderRookieNotes();
   const wc = p.white?.counts || {}, bc = p.black?.counts || {};
   const countBtn = (n, cls, color) => `<button type="button" class="ccount${n ? '' : ' zero'}" data-cls="${cls}" data-color="${color}"${n ? ` style="color:${cssColor(cls)}"` : ''} ${n ? '' : 'disabled'}>${n}</button>`;
   $('classTable').innerHTML = `<thead><tr><th>${esc(playerInfo('w').name)}</th><th></th><th>${esc(playerInfo('b').name)}</th></tr></thead><tbody>`
@@ -600,6 +773,11 @@ function pushMove(entry) {
 
 function playMove(m, dragged) {
   if (!S.game || S.running) return;
+  if (S.retry && currentFen() === S.retry.fen && S.retry.status !== 'solved' && S.retry.status !== 'revealed') {
+    if (S.retry.status === 'waiting') retryMove(m);
+    else render();
+    return;
+  }
   const b = new Board(currentFen());
   const played = b.move(m.uci);
   if (!played) return;
@@ -626,7 +804,7 @@ function playLine(lineIdx, k) {
 
 // ---------------------------------------------------------------- live engine lines
 function needLive() {
-  if (!S.game || !S.review || S.running || document.hidden) return false;
+  if (!S.game || !S.review || S.running || document.hidden || retryWaiting()) return false;
   if (isOffline() || S.tab === 'explain') return true;
   return S.showLines && S.tab === 'moves';
 }
@@ -699,6 +877,7 @@ let explainKey = '';
 function renderExplain() {
   const el = $('explainBox');
   if (!el || S.tab !== 'explain' || S.running || !S.review) return;
+  if (retryWaiting()) { explainKey = ''; el.innerHTML = '<p class="ex-summary">Rookie is keeping the explanation hidden until you\'ve found your move.</p>'; return; }
   const fen = currentFen();
   const live = S.live && S.live.fen === fen && S.live.lines.length && (S.live.done || S.live.depth >= 10) ? S.live : null;
   const term = terminalScore(fen);
@@ -716,7 +895,7 @@ function renderExplain() {
     ? `<h4 class="ex-h">${esc(title)}</h4><ul class="ex-list">${rs.map(item).join('')}</ul>` : '');
   let html = `<div class="ex-head">${score ? chip(score) : '<span class="eval-chip">…</span>'}<span class="ex-verdict">${esc(term ? (term.mate === 0 ? 'Checkmate' : 'Stalemate: a draw') : ex.verdict.text)}</span></div>`;
   if (!term) {
-    html += `<p class="ex-summary">${esc(ex.summary)}</p>`;
+    html += `<div class="ex-rookie"><span class="ex-av">${coachSvg(30)}</span><p class="ex-summary">${esc(ex.summary)}</p></div>`;
     if (ex.side) {
       const o = ex.side === 'w' ? 'b' : 'w';
       html += list(`Why ${SIDE[ex.side]} is better`, ex.side, ex.pro);
@@ -754,6 +933,7 @@ function renderEngineLines() {
   const show = !!(S.showLines && S.review && !S.running);
   el.hidden = !show;
   if (!show) { el.innerHTML = ''; return; }
+  if (retryWaiting()) { el.innerHTML = '<div class="eline muted">Engine lines are hidden while you look for the move.</div>'; return; }
   const fen = currentFen();
   const live = S.live && S.live.fen === fen ? S.live : null;
   const head = `<div class="el-head"><span class="el-title">${uiIcon('chip', 14)} ${flavorName()}</span>`
@@ -1092,6 +1272,13 @@ function bind() {
     board.setMarks(li && li.dataset.sq ? li.dataset.sq.split(' ') : null);
   });
   $('explainBox').addEventListener('mouseleave', () => board.setMarks(null));
+  $('coachBubble').addEventListener('click', onCoachClick);
+  $('rookieNotes').addEventListener('click', (e) => {
+    const r = e.target.closest('[data-retry]');
+    if (r) { startRetry(parseInt(r.dataset.retry, 10)); return; }
+    const g = e.target.closest('[data-ply]');
+    if (g) goTo(parseInt(g.dataset.ply, 10));
+  });
   $('reviewMovesBtn').addEventListener('click', () => { setTab('moves'); if (S.ply === 0 && totalPlies()) goTo(1); });
 
   $('moveList').addEventListener('click', (e) => {

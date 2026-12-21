@@ -232,11 +232,50 @@ function pawnReasons(P, out) {
       const atk = P.att[o][p.sq].filter((q) => q.t !== 'k');
       const def = P.att[c][p.sq];
       if (!atk.length || !def.length || def.some((q) => q.t === 'p')) continue;
+      const hitsBack = attacksFrom(P, p);
+      if (atk.some((q) => hitsBack.includes(q.sq))) continue;                  // it can take its attacker
+      if (P.turn === c && atk.some((q) => P.att[c][q.sq].length)) continue;  // attacker can be taken now
       const guard = def;
       if (!guard.length || atk.length > def.length) continue;   // a pawn that simply falls is reported as loose
       out.push({ side: o, w: guard.some((q) => q.t !== 'k') ? 0.45 : 0.25, kind: 'pressure', tag: `pressure on the ${sqn(p.sq)} pawn`,
         text: `${SIDE[c]}'s pawn on ${sqn(p.sq)} is attacked by the ${joinList(atk.map(desc))}. No pawn can protect it, so ${guard.length === 1 ? `the ${desc(guard[0])} is` : `the ${joinList(guard.map(desc))} are`} tied to its defence.`,
         squares: [p.sq, ...atk.map((q) => q.sq), ...guard.map((q) => q.sq)] });
+    }
+  }
+}
+
+function spaceReasons(P, out) {
+  const pawns = (c) => P.pieces.filter((p) => p.c === c && p.t === 'p');
+  const deep = {};
+  for (const c of ['w', 'b']) {
+    const o = other(c);
+    // Pawns on the fifth rank or beyond that the enemy can't simply capture with a pawn.
+    deep[c] = pawns(c).filter((p) => relRank(p.sq, c) >= 4
+      && (!P.att[o][p.sq].some((q) => q.t === 'p') || P.att[c][p.sq].some((q) => q.t === 'p')));
+  }
+  for (const c of ['w', 'b']) {
+    const o = other(c);
+    if (deep[c].length >= 2 && deep[c].length - deep[o].length >= 2) {
+      out.push({ side: c, w: 0.2 * deep[c].length, kind: 'space', tag: 'more space',
+        text: `${SIDE[c]}'s pawns on ${joinList(deep[c].map((p) => sqn(p.sq)))} reach deep into ${SIDE[o]}'s half. They take squares away from ${SIDE[o]}'s pieces and cramp ${SIDE[o]}'s position.`,
+        squares: deep[c].map((p) => p.sq) });
+    }
+  }
+  // Fixed pawns: blocked by an enemy pawn, not protected by a pawn now and never can be
+  // (no friendly pawn behind on a neighbouring file). Permanent targets.
+  for (const c of ['w', 'b']) {
+    const o = other(c), own = pawns(c);
+    for (const p of own) {
+      const front = P.sq[p.sq + (c === 'w' ? 8 : -8)];
+      if (!front || front.c !== o || front.t !== 'p') continue;
+      if (P.att[c][p.sq].some((q) => q.t === 'p')) continue;
+      const helper = own.some((q) => Math.abs(fileOf(q.sq) - fileOf(p.sq)) === 1 && relRank(q.sq, c) < relRank(p.sq, c));
+      if (helper) continue;
+      const atk = P.att[o][p.sq].filter((q) => q.t !== 'p' && q.t !== 'k');
+      out.push({ side: o, w: 0.3 + 0.1 * atk.length, kind: 'pawns', tag: `the fixed pawn on ${sqn(p.sq)}`,
+        text: `${SIDE[c]}'s pawn on ${sqn(p.sq)} is fixed: ${SIDE[o]}'s pawn on ${sqn(front.sq)} blocks it, and no ${SIDE[c]} pawn can ever protect it. It is a permanent target`
+          + (atk.length ? `, already attacked by the ${joinList(atk.map(desc))}.` : '.'),
+        squares: [p.sq, front.sq, ...atk.map((q) => q.sq)] });
     }
   }
 }
@@ -256,6 +295,8 @@ function looseReasons(P, out, facts) {
     if (!loose) continue;
     const gain = def.length ? VAL[p.t] - minAtk : VAL[p.t];
     if (gain < 1) continue;
+    // The attacked side is to move and can just capture the attacker: not a real threat.
+    if (P.turn === p.c && P.att[p.c][cheapest.sq].length) continue;
     if (P.turn === o) {
       out.push({ side: o, w: gain * 0.8, kind: 'threat', tag: `the chance to win the ${NAME[p.t]} on ${sqn(p.sq)}`,
         text: `${SIDE[o]} can win the ${desc(p)}: it is attacked by the ${desc(cheapest)} and ${def.length ? `is worth more than its attacker` : 'nothing defends it'}.`,
@@ -344,7 +385,8 @@ function activityReasons(P, out) {
       }
     }
     const tight = p.t === 'q' ? 3 : 2;
-    if (m <= tight && !(p.t === 'r' && relRank(p.sq, c) === 0 && P.pieces.length > 24)) {
+    // Pieces still on their own back rank are undeveloped rather than trapped.
+    if (m <= tight && relRank(p.sq, c) > 0) {
       out.push({ side: o, w: 0.35, kind: 'activity', tag: `${SIDE[c]}'s passive ${NAME[p.t]}`,
         text: `${SIDE[c]}'s ${desc(p)} is hemmed in, with ${m ? `only ${plural(m, 'square')}` : 'no squares'} to go to.`, squares: [p.sq] });
     }
@@ -455,6 +497,7 @@ export function explainPosition(fen, line = null) {
   materialReasons(P, M, endgame, reasons, facts);
   bishopReasons(P, M, endgame, reasons, facts);
   pawnReasons(P, reasons);
+  spaceReasons(P, reasons);
   looseReasons(P, reasons, facts);
   kingReasons(P, M, endgame, reasons);
   activityReasons(P, reasons);
@@ -478,7 +521,9 @@ export function explainPosition(fen, line = null) {
   const ptsDiff = (M.pts.w - M.pts.b) * (side === 'b' ? -1 : 1);
   let tags = pro.filter((r) => r.kind !== 'material' || ptsDiff < 1).slice(0, 2).map((r) => r.tag);
   if (side && plan && plan.side === side && !plan.mate && Math.abs(plan.delta) >= 1) tags = [...tags.slice(0, 1), "what Stockfish's main line wins"];
-  if (verdict.level === 4 && plan && plan.mate) {
+  if (side && !pro.length && !(plan && plan.mate)) {
+    summary = `None of the usual rules of thumb favour ${SIDE[side]} here, so the edge is concrete: it is in the moves. Follow Stockfish's plan below.`;
+  } else if (verdict.level === 4 && plan && plan.mate) {
     summary = `${SIDE[plan.side]} can force checkmate. Follow the main line below.`;
   } else if (!side) {
     const tw = reasons.filter((r) => r.side === 'w').sort(byWeight)[0];
