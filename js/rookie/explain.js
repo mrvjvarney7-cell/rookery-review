@@ -44,6 +44,27 @@ function readBoard(fen) {
   return { b, sq, pieces, turn: b.turn, att };
 }
 
+/** Squares `side` could legally capture on, each with the squares of the pieces that can take
+ *  there, as if it were `side`'s move. Unlike the attack map this leaves out pinned pieces
+ *  (a pawn pinned to its king attacks a square but cannot take on it). null when `side` is
+ *  not to move and handing it the move is impossible (the side to move is in check). */
+function legalCaptures(P, side) {
+  P.captures ??= {};
+  if (side in P.captures) return P.captures[side];
+  const f = P.b.fen().split(' ');
+  if (f[1] !== side) {
+    if (P.b.inCheck()) return (P.captures[side] = null);
+    f[1] = side; f[3] = '-';
+  }
+  const caps = new Map();
+  for (const m of new Board(f.join(' ')).legalMoves({ san: false })) {
+    if (!P.sq[parseSquare(m.to)]) continue;
+    if (!caps.has(m.to)) caps.set(m.to, new Set());
+    caps.get(m.to).add(m.from);
+  }
+  return (P.captures[side] = caps);
+}
+
 const mobility = (P, p) => p.reach.filter((s) => !P.sq[s] || P.sq[s].c !== p.c).length;
 
 function countMaterial(pieces) {
@@ -249,7 +270,10 @@ function looseReasons(P, out, facts) {
     const o = other(p.c);
     const atk = P.att[o][p.sq], def = P.att[p.c][p.sq];
     if (!atk.length) continue;
-    const usable = def.length ? atk.filter((q) => q.t !== 'K') : atk;
+    const caps = legalCaptures(P, o);
+    const usable = caps
+      ? atk.filter((q) => caps.get(sqn(p.sq))?.has(sqn(q.sq)))
+      : atk.filter((q) => !def.length || q.t !== 'K');   // no legal-move view: attack map only
     if (!usable.length) continue;
     const minAtk = Math.min(...usable.map(cost));
     const cheapest = usable.find((q) => cost(q) === minAtk);

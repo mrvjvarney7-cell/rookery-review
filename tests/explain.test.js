@@ -94,3 +94,12 @@ test('explain: summary when no rule of thumb favours the better side', () => {
   assertEqual(ex.side, 'w');
   assert(/None of the usual rules of thumb favour White/.test(ex.summary), ex.summary);
 });
+
+test('explain: a pinned piece cannot win what it attacks', () => {
+  // The g2 pawn attacks the knight on h3, but Black's queen on g6 pins it to the king on g1.
+  const pinned = explainPosition('5k1r/p4p2/6q1/7p/8/7n/6PP/3Q2K1 w - - 0 1', { score: { cp: 300 }, pv: [] });
+  assert(!find(pinned, /win the knight on h3/), 'no "White can win the knight" from a pinned pawn');
+  // Without the pin (queen on f6) the same capture is real.
+  const free = explainPosition('5k1r/p4p2/5q2/7p/8/7n/6PP/3Q2K1 w - - 0 1', { score: { cp: 300 }, pv: [] });
+  assert(find(free, /win the knight on h3/), 'the unpinned pawn can take the knight');
+});
