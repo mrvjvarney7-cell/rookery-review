@@ -1,6 +1,7 @@
 // sounds.js - move sounds, synthesised with the Web Audio API (no audio files to download).
 //
 //   playMoveSound(san, { gameOver })   picks move / capture / check / castle / promote / end
+//   playSound('brilliant' | 'great' | 'mistake' | 'blunder')   reaction stings
 //   isSoundOn(), setSoundOn(bool)      remembered in localStorage
 
 const KEY = 'rookery-review-sound';
@@ -71,6 +72,10 @@ const SOUNDS = {
   castle: (t) => { tock(t); tock(t + 0.11, { freq: 1500, thump: 150 }); },
   check: (t) => { tock(t); tone(t + 0.03, 880, 0.16, 0.1); tone(t + 0.03, 1320, 0.12, 0.05); },
   promote: (t) => { tock(t); tone(t + 0.04, 523, 0.22, 0.09, 'triangle', 1046); },
+  brilliant: (t) => { [784, 988, 1175, 1568].forEach((f, i) => tone(t + i * 0.07, f, 0.35, 0.07, 'sine')); tone(t + 0.3, 2093, 0.5, 0.04, 'sine'); },
+  great: (t) => { tone(t, 659, 0.22, 0.08, 'sine'); tone(t + 0.09, 988, 0.3, 0.07, 'sine'); },
+  mistake: (t) => { tone(t, 494, 0.2, 0.07, 'triangle'); tone(t + 0.12, 415, 0.3, 0.06, 'triangle'); },
+  blunder: (t) => { tone(t, 330, 0.5, 0.1, 'sawtooth', 150); tone(t + 0.02, 165, 0.55, 0.08, 'sine', 80); },
   end: (t) => { tone(t, 392, 0.7, 0.09); tone(t + 0.06, 494, 0.7, 0.08); tone(t + 0.12, 587, 0.8, 0.08); },
 };
 

@@ -56,6 +56,7 @@ export class BoardView {
     this.arrowSvg.setAttribute('viewBox', '0 0 8 8');
     el.appendChild(this.arrowSvg);
     this.badgeLayer = this._layer('board-badges');
+    this.fxLayer = this._layer('board-fx');
     this._buildSquares();
 
     el.addEventListener('pointerdown', (e) => this._down(e));
@@ -272,6 +273,33 @@ export class BoardView {
     // start the shaft slightly off-centre so it does not hide the piece's middle
     return `<g opacity="${opacity}"><polyline points="${shaft}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round"/>`
       + `<polygon points="${head}" fill="${color}"/></g>`;
+  }
+
+  /** Animated reaction on a square: 'brilliant' | 'great' | 'mistake' | 'blunder'. */
+  react(cls, square, color = '#fff') {
+    if (!square || !this.sqEls || !this.sqEls.has(square)) return;
+    const [c, r] = this._colRow(square);
+    const fx = document.createElement('div');
+    fx.className = `fx fx-${cls}`;
+    fx.style.left = `${c * 12.5}%`;
+    fx.style.top = `${r * 12.5}%`;
+    fx.style.setProperty('--fx', color);
+    let html = '<span class="fx-flash"></span><span class="fx-ring"></span>';
+    if (cls === 'brilliant' || cls === 'great') {
+      const n = cls === 'brilliant' ? 12 : 6;
+      for (let i = 0; i < n; i++) {
+        html += `<span class="fx-star" style="--a:${Math.round((360 / n) * i + (i % 2) * 9)}deg;--d:${i % 2 ? 0.75 : 1};--delay:${(i % 3) * 40}ms">✦</span>`;
+      }
+    }
+    fx.innerHTML = html;
+    this.fxLayer.appendChild(fx);
+    const badge = this.badgeLayer.querySelector('.badge');
+    if (badge) { badge.classList.remove('big-pop'); void badge.offsetWidth; badge.classList.add('big-pop'); }
+    if (cls === 'blunder') {
+      this.el.classList.remove('jolt'); void this.el.offsetWidth; this.el.classList.add('jolt');
+      setTimeout(() => this.el.classList.remove('jolt'), 600);
+    }
+    setTimeout(() => fx.remove(), 1600);
   }
 
   _renderBadge() {

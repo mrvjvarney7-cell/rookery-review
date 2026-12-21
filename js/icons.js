@@ -90,15 +90,16 @@ export function coachSvg(size = 56) {
     + `<g clip-path="url(#${id})">`
     + `<rect width="64" height="64" fill="#4e7837"/>`
     + `<circle cx="32" cy="32" r="30" fill="#81b64c"/>`
+    + `<g class="rk-bird">`
     + `<path d="M10 70C10 48 18 36 30 33c13-3 25 6 25 22v15z" fill="#2b2a28"/>`
     + `<path d="M22 70c2-11 7-18 15-20c5-1 10 1 12 5" fill="none" stroke="#3d3b38" stroke-width="3" stroke-linecap="round"/>`
     + `<circle cx="33" cy="30" r="14" fill="#2b2a28"/>`
     + `<path d="M44 27l15 5.5-15 3.5z" fill="#e3b440"/>`
     + `<path d="M44 32.5l15 0-15 3.5z" fill="#c4952c"/>`
-    + `<circle cx="38" cy="26" r="4.4" fill="#fff"/><circle cx="39.3" cy="26.2" r="2.2" fill="#141312"/>`
-    + `<circle cx="39.9" cy="25.4" r=".7" fill="#fff"/>`
-    + `<path d="M22 19c3-4 8-6 13-5" fill="none" stroke="#3d3b38" stroke-width="2.5" stroke-linecap="round"/>`
-    + `</g></svg>`;
+    + `<g class="rk-eye"><circle cx="38" cy="26" r="4.4" fill="#fff"/><circle cx="39.3" cy="26.2" r="2.2" fill="#141312"/>`
+    + `<circle cx="39.9" cy="25.4" r=".7" fill="#fff"/></g>`
+    + `<path class="rk-brow" d="M22 19c3-4 8-6 13-5" fill="none" stroke="#3d3b38" stroke-width="2.5" stroke-linecap="round"/>`
+    + `</g></g></svg>`;
 }
 
 export function svgUrl(svg) {

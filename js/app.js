@@ -5,6 +5,7 @@ import { Engine, runReview } from './engine.js';
 import { fetchRecentGames } from './games.js';
 import { reviewGame } from './analysis.js';
 import { explainPosition } from './explain.js';
+import { react, reactRookie, REACT_CLASSES } from './reactions.js';
 import { rookieNotes, judgeRetry, RETRY_CLASSES, povWin } from './rookie.js';
 import { BoardView } from './board.js';
 import { initThemes } from './themes.js';
@@ -267,6 +268,8 @@ function render({ animate = false } = {}) {
     let gameOver = false;
     try { gameOver = !!new Board(fen).outcome(); } catch { /* ignore */ }
     playMoveSound(moveSan, { gameOver });
+    // Rookie and the board react to brilliant, great, mistaken and blundered moves.
+    if (badge && REACT_CLASSES.has(badge.cls)) react(badge.cls, { rookieEl: rookieEl(), board, square: badge.square });
   }
   lastRenderedFen = fen;
   board.setLegal(legal);
@@ -282,6 +285,8 @@ function render({ animate = false } = {}) {
   renderNavState();
   scheduleLive();
 }
+
+function rookieEl() { return document.querySelector('#coach .coach-id'); }
 
 function renderArrows() {
   const arrows = [];
@@ -536,9 +541,11 @@ async function retryMove(m) {
     board.setMarks(null);
     pushMove({ fen: fenAfter, san: mv.san, uci: mv.uci, from: mv.from, to: mv.to });
     render({ animate: true });
+    react(verdict.grade === 'best' ? 'brilliant' : 'great', { rookieEl: rookieEl(), board, square: mv.to });
     return;
   }
   R.status = 'waiting';
+  if (verdict.grade === 'bad' || verdict.grade === 'weak') reactRookie(rookieEl(), verdict.grade === 'bad' ? 'blunder' : 'mistake');
   if (R.tries >= 2 && !R.hinted) R.msg += ' Stuck? Try the hint.';
   render();
 }

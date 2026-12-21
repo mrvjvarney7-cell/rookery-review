@@ -26,7 +26,7 @@ export const APP_THEMES = {
 };
 
 const KEY = 'rookery-review-theme';
-const DEFAULTS = { board: 'green', set: DEFAULT_SET, app: 'dark' };
+const DEFAULTS = { board: 'green', set: DEFAULT_SET, app: 'dark', reactions: 'on' };
 
 function load() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
@@ -35,6 +35,9 @@ function load() {
 function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } }
 
 let state = load();
+
+/** Whether Rookie and the board react to big moves (Themes menu). */
+export function reactionsOn() { return state.reactions !== 'off'; }
 
 export function applyTheme(s = state) {
   const root = document.documentElement.style;
@@ -78,7 +81,11 @@ function buildMenu(menu) {
     <div class="th-sec">Pieces · traditional</div><div class="th-grid th-grid-4">${setItems('traditional')}</div>
     <div class="th-sec">Pieces · other styles</div><div class="th-grid th-grid-4">${setItems('other')}</div>
     <div class="th-credit">Piece sets by their artists, via the Lichess project. <a href="credits.html" target="_blank" rel="noopener">Credits &amp; licences</a></div>
-    <div class="th-sec">Background</div><div class="th-grid th-grid-4">${appItems}</div>`;
+    <div class="th-sec">Background</div><div class="th-grid th-grid-4">${appItems}</div>
+    <div class="th-sec">Reactions to big moves</div><div class="th-grid th-grid-2">
+      <button type="button" class="th-opt th-toggle" data-kind="reactions" data-key="on"><span class="th-name">Animated</span></button>
+      <button type="button" class="th-opt th-toggle" data-kind="reactions" data-key="off"><span class="th-name">Off</span></button>
+    </div>`;
 }
 
 function markActive(menu) {
