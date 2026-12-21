@@ -124,6 +124,7 @@
         <div class="tabs" id="tabs" role="tablist">
           <button type="button" class="tab active" data-tab="summary" id="tabSummary" role="tab">Summary</button>
           <button type="button" class="tab" data-tab="moves" id="tabMoves" role="tab">Moves</button>
+          <button type="button" class="tab" data-tab="explain" id="tabExplain" role="tab" title="Why is the position evaluated like this? (E)">Explain</button>
         </div>
 
         <div class="pane" id="paneSummary">
@@ -137,6 +138,10 @@
           <div class="variation" id="variation" hidden></div>
           <div class="opening-name" id="openingName"></div>
           <div class="move-list" id="moveList"></div>
+        </div>
+
+        <div class="pane" id="paneExplain" hidden>
+          <div class="explain" id="explainBox"></div>
         </div>
       </section>
     </div>

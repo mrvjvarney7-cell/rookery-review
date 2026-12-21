@@ -4,6 +4,7 @@ import { Board, parsePgn, STARTPOS } from './chess.js';
 import { Engine, runReview } from './engine.js';
 import { fetchRecentGames } from './games.js';
 import { reviewGame } from './analysis.js';
+import { explainPosition } from './explain.js';
 import { BoardView } from './board.js';
 import { initThemes } from './themes.js';
 import { playMoveSound, isSoundOn, setSoundOn } from './sounds.js';
@@ -537,10 +538,14 @@ function setTab(tab) {
   S.tab = tab;
   $('tabSummary').classList.toggle('active', tab === 'summary');
   $('tabMoves').classList.toggle('active', tab === 'moves');
+  $('tabExplain').classList.toggle('active', tab === 'explain');
   $('paneSummary').hidden = S.running || tab !== 'summary';
   $('paneMoves').hidden = S.running || tab !== 'moves';
+  $('paneExplain').hidden = S.running || tab !== 'explain';
+  if (tab !== 'explain') board.setMarks(null);
   $('panelBody').classList.toggle('moves-mode', !S.running && tab === 'moves' && !$('runView').hidden);
   if (tab === 'moves') { renderEngineLines(); renderMoveHighlight(); }
+  if (tab === 'explain') renderExplain();
   scheduleLive();
 }
 
@@ -622,7 +627,7 @@ function playLine(lineIdx, k) {
 // ---------------------------------------------------------------- live engine lines
 function needLive() {
   if (!S.game || !S.review || S.running || document.hidden) return false;
-  if (isOffline()) return true;
+  if (isOffline() || S.tab === 'explain') return true;
   return S.showLines && S.tab === 'moves';
 }
 
@@ -684,9 +689,65 @@ async function startLive(fen) {
 
 function onLiveUpdate() {
   renderEngineLines();
+  renderExplain();
   if (isOffline()) { renderEvalBar(); renderCoach(); renderArrows(); }
   else if (!scoreAt(S.ply)) renderEvalBar();
 }
+
+// ---------------------------------------------------------------- explain tab
+let explainKey = '';
+function renderExplain() {
+  const el = $('explainBox');
+  if (!el || S.tab !== 'explain' || S.running || !S.review) return;
+  const fen = currentFen();
+  const live = S.live && S.live.fen === fen && S.live.lines.length && (S.live.done || S.live.depth >= 10) ? S.live : null;
+  const term = terminalScore(fen);
+  const score = term || (live ? live.lines[0].score : (isOffline() ? null : scoreAt(S.ply)));
+  const line = live ? live.lines[0] : (score ? { score, pv: [] } : null);
+  const key = `${fen}|${live ? `${live.depth}:${(live.lines[0].pv || []).slice(0, 6).join(' ')}` : ''}|${score ? fmtScore(score) : ''}`;
+  if (key === explainKey && el.innerHTML) return;
+  explainKey = key;
+  board.setMarks(null);
+  const ex = explainPosition(fen, line);
+  if (!ex) { el.innerHTML = '<p class="ex-summary">This position can\'t be explained.</p>'; return; }
+  const SIDE = { w: 'White', b: 'Black' };
+  const item = (r) => `<li class="ex-item" data-sq="${(r.squares || []).map(sqName).join(' ')}"><span class="ex-dot ${r.side}"></span><span>${esc(r.text)}</span></li>`;
+  const list = (title, side, rs) => (rs.length
+    ? `<h4 class="ex-h">${esc(title)}</h4><ul class="ex-list">${rs.map(item).join('')}</ul>` : '');
+  let html = `<div class="ex-head">${score ? chip(score) : '<span class="eval-chip">…</span>'}<span class="ex-verdict">${esc(term ? (term.mate === 0 ? 'Checkmate' : 'Stalemate: a draw') : ex.verdict.text)}</span></div>`;
+  if (!term) {
+    html += `<p class="ex-summary">${esc(ex.summary)}</p>`;
+    if (ex.side) {
+      const o = ex.side === 'w' ? 'b' : 'w';
+      html += list(`Why ${SIDE[ex.side]} is better`, ex.side, ex.pro);
+      html += list(`What ${SIDE[o]} has`, o, ex.con);
+    } else {
+      html += list('White\'s pluses', 'w', ex.pro);
+      html += list('Black\'s pluses', 'b', ex.con);
+    }
+    html += '<h4 class="ex-h">Stockfish\'s plan</h4>';
+    if (ex.plan) {
+      const turn = fenTurn(fen);
+      let n = fenFullmove(fen), c = turn;
+      const toks = ex.plan.san.map((m, k) => {
+        let pre = '';
+        if (c === 'w') pre = `${n}. `;
+        else if (k === 0) pre = `${n}… `;
+        if (c === 'b') n++;
+        c = c === 'w' ? 'b' : 'w';
+        return pre + esc(m);
+      }).join(' ');
+      html += `<p class="ex-plan">${esc(ex.plan.text)}</p><div class="ex-line">${toks}</div>`;
+    } else {
+      html += '<p class="ex-plan muted"><span class="spinner"></span>Stockfish is working out the main line…</p>';
+    }
+    if (ex.facts.length) html += `<ul class="ex-facts">${ex.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>`;
+    html += '<p class="ex-note">These are rules of thumb read off the board. The number itself comes from Stockfish searching ahead, so the main line can matter more than any single factor. Point at a reason to see its squares.</p>';
+  }
+  el.innerHTML = html;
+}
+const SQ_FILES = 'abcdefgh';
+function sqName(s) { return SQ_FILES[s & 7] + ((s >> 3) + 1); }
 
 function renderEngineLines() {
   const el = $('engineLines');
@@ -1026,6 +1087,11 @@ function bind() {
     scheduleLive();
   });
   $('tabs').addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) setTab(t.dataset.tab); });
+  $('explainBox').addEventListener('mouseover', (e) => {
+    const li = e.target.closest('.ex-item');
+    board.setMarks(li && li.dataset.sq ? li.dataset.sq.split(' ') : null);
+  });
+  $('explainBox').addEventListener('mouseleave', () => board.setMarks(null));
   $('reviewMovesBtn').addEventListener('click', () => { setTab('moves'); if (S.ply === 0 && totalPlies()) goTo(1); });
 
   $('moveList').addEventListener('click', (e) => {
@@ -1070,6 +1136,7 @@ function bind() {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'f' || e.key === 'F') { flip(); return; }
+    if ((e.key === 'e' || e.key === 'E') && S.review && !S.running && !$('runView').hidden) { setTab(S.tab === 'explain' ? 'moves' : 'explain'); return; }
     if (!S.game || $('runView').hidden) return;
     switch (e.key) {
       case 'ArrowLeft': e.preventDefault(); prev(); break;

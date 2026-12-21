@@ -188,6 +188,7 @@ a { color: var(--accent-hi); }
   content: ""; position: absolute; inset: 0;
   background: radial-gradient(circle, rgba(255, 30, 0, .95) 0%, rgba(231, 0, 0, .55) 35%, rgba(169, 0, 0, 0) 72%);
 }
+.sq.mark { box-shadow: inset 0 0 0 calc(var(--board) * .008) #f2b33d; }
 .sq.hover { box-shadow: inset 0 0 0 calc(var(--board) * .0055) rgba(255, 255, 255, .75); }
 .coord {
   position: absolute; font-weight: 700; line-height: 1;
@@ -663,3 +664,25 @@ select option { background: #262522; }
 .th-credit { margin-top: 12px; font-size: 11.5px; color: var(--text-3); line-height: 1.4; }
 .th-credit a { color: var(--text-2); }
 .th-credit a:hover { color: var(--text); }
+
+/* ---------------------------------------------------------------- explain tab */
+.explain { display: flex; flex-direction: column; gap: 8px; }
+.ex-head { display: flex; align-items: center; gap: 10px; }
+.ex-verdict { font-size: 16px; font-weight: 800; }
+.ex-summary { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+.ex-h { margin: 8px 0 0; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-2); }
+.ex-list, .ex-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ex-item {
+  display: flex; gap: 9px; align-items: flex-start; padding: 8px 10px; border-radius: 6px;
+  background: var(--panel-2); font-size: 13.5px; line-height: 1.45; cursor: default;
+}
+.ex-item:hover { background: var(--panel-3); }
+.ex-dot { flex: none; width: 11px; height: 11px; margin-top: 4px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .4); }
+.ex-dot.w { background: #f0efed; }
+.ex-dot.b { background: #1c1b19; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+.ex-plan { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.ex-plan.muted { color: var(--text-2); display: flex; align-items: center; gap: 8px; }
+.ex-line { font-size: 13px; color: var(--text-2); background: var(--panel-2); border-radius: 6px; padding: 7px 10px; line-height: 1.5; }
+.ex-facts li { font-size: 12.5px; color: var(--text-2); line-height: 1.45; padding-left: 12px; position: relative; }
+.ex-facts li::before { content: "·"; position: absolute; left: 2px; font-weight: 800; }
+.ex-note { margin: 4px 0 0; font-size: 11.5px; color: var(--text-2); line-height: 1.45; opacity: .85; }

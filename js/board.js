@@ -126,6 +126,7 @@ export class BoardView {
       d.classList.toggle('last', !!this.lastMove && (sq === this.lastMove.from || sq === this.lastMove.to));
       d.classList.toggle('sel', sq === this.selected);
       d.classList.toggle('check', sq === this.checkSq);
+      d.classList.toggle('mark', !!this.marks && this.marks.has(sq));
     }
   }
 
@@ -168,6 +169,12 @@ export class BoardView {
     this.el.classList.toggle('interactive', !!this.legal);
     this._applySquareClasses();
     this._renderHints();
+  }
+
+  /** Outline squares (names like 'c4'); pass nothing to clear. */
+  setMarks(squares) {
+    this.marks = squares && squares.length ? new Set(squares) : null;
+    this._applySquareClasses();
   }
 
   setArrows(arrows) {
