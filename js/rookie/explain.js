@@ -1,9 +1,10 @@
 // explain.js - plain-English reasons behind an evaluation.
 //
 // explainPosition(fen, line) looks at the position the way a coach would: material and
-// imbalances, pawn structure, king safety, piece activity, loose pieces, and what
-// Stockfish's main line actually achieves (mainline.js). Rules of thumb only: the engine's
-// number comes from search, so the main line is shown alongside. Pure functions, no DOM.
+// imbalances, pawn structure, king safety, piece activity, loose pieces, each side's main
+// goal, and what Stockfish's main line actually achieves (mainline.js). Rules of thumb only:
+// the engine's number comes from search, so the main line is shown alongside. Pure functions,
+// no DOM.
 
 import { Board, PIECE_VALUE, PIECE_NAME, squareName, parseSquare, gamePhase } from '../chess/chess.js';
 import { SIDE, other, num, plural, some, points, joinList } from '../chess/words.js';
@@ -337,19 +338,84 @@ function kingReasons(P, M, endgame, out) {
   }
 }
 
+/** The king of colour `c` and its square plus the squares around it. */
+function kingZone(P, c) {
+  const k = P.pieces.find((p) => p.c === c && p.t === 'K');
+  const zone = [];
+  for (let s = 0; s < 64; s++) {
+    if (Math.abs(fileOf(s) - fileOf(k.sq)) <= 1 && Math.abs(rankOf(s) - rankOf(k.sq)) <= 1) zone.push(s);
+  }
+  return { king: k, zone };
+}
+
+/** How far a rook or bishop sees: the squares it can go to or take on, those in the enemy half,
+ *  those next to the enemy king, and the enemy pieces it hits. */
+function scopeOf(P, p) {
+  const c = p.c, o = other(c);
+  const free = p.reach.filter((s) => !P.sq[s] || P.sq[s].c !== c);
+  const { king, zone } = kingZone(P, o);
+  return {
+    free,
+    deep: free.filter((s) => relRank(s, c) >= 4),
+    nearKing: free.filter((s) => s !== king.sq && zone.includes(s)),
+    targets: free.map((s) => P.sq[s]).filter((q) => q && q.t !== 'K'),
+    king,
+  };
+}
+
+/** A long, useful line: plenty of squares, reaching into the enemy camp or at its king. */
+const isLongScope = (sc) => sc.free.length >= 7 && (sc.deep.length >= 3 || sc.nearKing.length > 0);
+
+/** "aims at e7 and e8 beside Black's king on f8", "hits the pawn on g7, right beside Black's
+ *  king": what a long line is good for. */
+function scopeNotes(P, sc, c) {
+  const o = other(c), notes = [];
+  const empty = sc.nearKing.filter((s) => !P.sq[s]);
+  if (empty.length) notes.push(`aims at ${joinList(empty.slice(0, 3).map(sqn))} beside ${SIDE[o]}'s king on ${sqn(sc.king.sq)}`);
+  const hit = sc.targets.slice(0, 2);
+  if (hit.length) {
+    const byKing = !empty.length && hit.some((q) => sc.nearKing.includes(q.sq));
+    notes.push(`hits the ${joinList(hit.map(desc))}${byKing ? `, right beside ${SIDE[o]}'s king` : ''}`);
+  }
+  return notes;
+}
+
+const scopeWeight = (sc) => Math.min(0.6, 0.15 + 0.04 * sc.deep.length + 0.12 * Math.min(sc.nearKing.length, 2) + 0.05 * sc.targets.length);
+
 function rookReasons(P, p, out) {
   const c = p.c, o = other(c), f = fileOf(p.sq);
+  const sc = scopeOf(P, p);
+  const long = isLongScope(sc);
   if (!P.pieces.some((q) => q.c === c && q.t === 'P' && fileOf(q.sq) === f)) {
     const open = !P.pieces.some((q) => q.c === o && q.t === 'P' && fileOf(q.sq) === f);
     const hit = p.reach.map((s) => P.sq[s]).find((q) => q && q.c === o && q.t === 'P' && fileOf(q.sq) === f);
-    out.push({ side: c, w: open ? 0.3 : 0.2, kind: 'activity', tag: `the rook on the ${open ? 'open' : 'half-open'} ${FILES[f]}-file`,
-      text: `${SIDE[c]}'s rook on ${sqn(p.sq)} controls the ${open ? 'open' : 'half-open'} ${FILES[f]}-file${hit ? ` and presses the pawn on ${sqn(hit.sq)}` : ''}.`,
-      squares: [sqn(p.sq)] });
+    // The furthest square up the file the rook reaches, when that is deep in the enemy camp.
+    const far = sc.free.filter((s) => fileOf(s) === f).sort((x, y) => relRank(y, c) - relRank(x, c))[0];
+    const deepFar = far != null && relRank(far, c) >= 6 && !hit;
+    const farByKing = deepFar && sc.nearKing.includes(far);
+    const reach = deepFar ? ` all the way to ${sqn(far)}${farByKing ? `, right beside ${SIDE[o]}'s king on ${sqn(sc.king.sq)}` : ''}` : '';
+    const rest = { ...sc, targets: sc.targets.filter((q) => q !== hit), nearKing: farByKing ? [] : sc.nearKing };
+    const notes = long ? scopeNotes(P, rest, c) : [];
+    out.push({ side: c, w: (open ? 0.3 : 0.2) + (long ? scopeWeight(sc) : 0), kind: 'activity', tag: `the rook on the ${open ? 'open' : 'half-open'} ${FILES[f]}-file`,
+      text: `${SIDE[c]}'s rook on ${sqn(p.sq)} controls the ${open ? 'open' : 'half-open'} ${FILES[f]}-file${reach}${hit ? ` and presses the pawn on ${sqn(hit.sq)}` : ''}${notes.length ? `. It ${joinList(notes)}` : ''}.`,
+      squares: [sqn(p.sq), ...sc.nearKing.map(sqn)] });
+  } else if (long) {
+    scopeReason(P, p, sc, out);
   }
   if (relRank(p.sq, c) === 6 && P.pieces.some((q) => q.c === o && ((q.t === 'P' && relRank(q.sq, o) === 1) || (q.t === 'K' && relRank(q.sq, o) === 0)))) {
     out.push({ side: c, w: 0.5, kind: 'activity', tag: 'a rook on the seventh rank',
       text: `${SIDE[c]}'s rook on ${sqn(p.sq)} has reached the seventh rank, where it attacks pawns from the side and hems in the king.`, squares: [sqn(p.sq)] });
   }
+}
+
+/** A rook along a rank or a bishop on a long diagonal that sweeps into the enemy camp. */
+function scopeReason(P, p, sc, out) {
+  const c = p.c, o = other(c);
+  const line = p.t === 'B' ? 'a long, open diagonal' : 'a long, open line';
+  const notes = scopeNotes(P, sc, c);
+  out.push({ side: c, w: scopeWeight(sc), kind: 'activity', tag: `the far-reaching ${PIECE_NAME[p.t]} on ${sqn(p.sq)}`,
+    text: `${SIDE[c]}'s ${desc(p)} has ${line}: it sees ${num(sc.free.length)} squares, ${num(sc.deep.length)} of them in ${SIDE[o]}'s half.${notes.length ? ` It ${joinList(notes)}.` : ''}`,
+    squares: [sqn(p.sq), ...sc.nearKing.map(sqn), ...sc.targets.slice(0, 2).map((q) => sqn(q.sq))] });
 }
 
 function activityReasons(P, out) {
@@ -359,6 +425,7 @@ function activityReasons(P, out) {
     const c = p.c, o = other(c), m = mobility(P, p);
     mob[c] += m;
     if (p.t === 'R') rookReasons(P, p, out);
+    if (p.t === 'B') { const sc = scopeOf(P, p); if (isLongScope(sc)) scopeReason(P, p, sc, out); }
     if (p.t === 'N') {
       const rel = relRank(p.sq, c), f = fileOf(p.sq);
       const pawnGuard = P.att[c][p.sq].some((q) => q.t === 'P');
@@ -381,6 +448,96 @@ function activityReasons(P, out) {
         text: `${SIDE[c]}'s pieces have much more scope: ${mob[c]} squares to ${mob[o]}.` });
     }
   }
+}
+
+// ------------------------------------------------------------------ goals
+const wingOf = (f) => (f >= 5 ? 'kingside' : f <= 2 ? 'queenside' : 'centre');
+const WINGS = { queenside: [0, 1, 2, 3], kingside: [4, 5, 6, 7] };
+
+/** The one thing side `c` should be playing for, as {side, text, squares}: the highest-priority
+ *  idea among attacking the king, pushing a passed pawn, using or fighting extra material,
+ *  hitting a weak pawn, an open file, a pawn majority, or improving the worst piece. */
+function goalFor(P, M, endgame, reasons, c, better) {
+  const o = other(c), pts = M.pts[c] - M.pts[o];
+  const behind = better === o || pts <= -2;
+  const ideas = [];
+  const add = (prio, text, squares = []) => ideas.push({ prio, text, squares });
+
+  const I = pawnFacts(P, c);
+  const passed = I.passed.slice().sort((x, y) => relRank(y.sq, c) - relRank(x.sq, c))[0];
+  if (passed) {
+    const blocked = P.sq[passed.sq + (c === 'w' ? 8 : -8)];
+    add(endgame ? 4 + 0.1 * relRank(passed.sq, c) : 1.2 + 0.2 * relRank(passed.sq, c),
+      blocked ? `remove the ${desc(blocked)} that blocks the passed pawn on ${sqn(passed.sq)}, then push it`
+        : `push the passed pawn on ${sqn(passed.sq)}${endgame ? ', with the king and pieces escorting it' : ''}`,
+      [sqn(passed.sq)]);
+  }
+
+  // The other side's most dangerous passed pawn has to be stopped.
+  const theirs = pawnFacts(P, o).passed.sort((x, y) => relRank(y.sq, o) - relRank(x.sq, o))[0];
+  if (theirs && relRank(theirs.sq, o) >= 4) {
+    add(endgame ? 3.5 + 0.1 * relRank(theirs.sq, o) : 1.5 + 0.2 * relRank(theirs.sq, o),
+      `stop the passed pawn on ${sqn(theirs.sq)}: put a piece${endgame ? ' or the king' : ''} on the square in front of it`, [sqn(theirs.sq)]);
+  }
+
+  if (!endgame) {
+    // Knights and bishops still on their starting squares.
+    const home = P.pieces.filter((q) => q.c === c && ((q.t === 'N' && [1, 6].includes(fileOf(q.sq))) || (q.t === 'B' && [2, 5].includes(fileOf(q.sq)))) && relRank(q.sq, c) === 0);
+    const k = kingZone(P, c).king;
+    const uncastled = fileOf(k.sq) === 4 && relRank(k.sq, c) === 0;
+    if (home.length >= 2) {
+      const which = home.length >= 3 ? 'knights and bishops' : joinList(home.map((q) => `${PIECE_NAME[q.t]} on ${sqn(q.sq)}`));
+      add(2.2, `finish developing: bring the ${which} into play${uncastled ? ' and castle' : ''}`, home.map((q) => sqn(q.sq)));
+    } else if (uncastled && M.cnt[o].Q) {
+      add(1.9, 'castle and get the king out of the centre', [sqn(k.sq)]);
+    }
+  }
+
+  if (endgame) {
+    if (pts >= 1) add(3, 'trade pieces but keep pawns on: each trade makes the extra material count for more');
+    if (pts <= -1) add(3, 'trade pawns: with few pawns left, even extra material is often not enough to win');
+    const cen = (s) => Math.max(Math.abs(fileOf(s) - 3.5), Math.abs(rankOf(s) - 3.5));
+    const k = kingZone(P, c).king, ko = kingZone(P, o).king;
+    if (cen(k.sq) >= 2.5 && cen(k.sq) > cen(ko.sq)) add(2.5, `bring the king from ${sqn(k.sq)} towards the centre, where it can fight`, [sqn(k.sq)]);
+  } else {
+    const { king, zone } = kingZone(P, o);
+    const aimers = P.pieces.filter((q) => q.c === c && 'NBRQ'.includes(q.t) && q.reach.some((s) => zone.includes(s)));
+    const danger = kingDanger(P, M, o, king).d;
+    if (M.cnt[c].Q && (danger >= 0.8 || aimers.length >= 3)) {
+      const where = wingOf(fileOf(king.sq));
+      const already = aimers.length ? `: the ${joinList(aimers.slice(0, 2).map(desc))} already ${aimers.length === 1 ? 'aims' : 'aim'} at it` : '';
+      add(3 + Math.min(danger, 1.5), behind
+        ? `stir up counterplay against ${SIDE[o]}'s king on ${sqn(king.sq)}${already}`
+        : `build an attack against ${SIDE[o]}'s king ${where === 'centre' ? 'stuck in the centre' : `on the ${where}`}, where it ${danger >= 0.8 ? 'has little cover' : 'is the target'}${already}`,
+        [sqn(king.sq), ...aimers.slice(0, 2).map((q) => sqn(q.sq))]);
+    }
+    if (pts >= 2) add(2.5, 'trade pieces and head for an endgame, where the extra material decides');
+    if (pts <= -2) add(2.4, `avoid trades and keep making threats: every trade brings ${SIDE[o]} closer to a won endgame`);
+  }
+
+  const pressure = reasons.find((r) => r.side === c && r.kind === 'pressure');
+  if (pressure) add(1.8, `keep piling up on the ${pressure.tag.replace('pressure on the ', '')} and win it`, pressure.squares.slice(0, 1));
+  const file = reasons.find((r) => r.side === c && /open [a-h]-file$/.test(r.tag));
+  if (file && !endgame) {
+    const name = file.tag.replace('the rook on the ', '');
+    add(1.3, M.cnt[c].R >= 2 ? `double rooks on the ${name} and break into ${SIDE[o]}'s camp` : `use the ${name} to bring the rook into ${SIDE[o]}'s camp`, file.squares.slice(0, 1));
+  }
+  if (!passed) {
+    for (const [wing, files] of Object.entries(WINGS)) {
+      const count = (col) => P.pieces.filter((q) => q.c === col && q.t === 'P' && files.includes(fileOf(q.sq))).length;
+      if (count(c) > count(o) && count(o) > 0) add(endgame ? 2.2 : 1.1, `advance the ${wing} pawn majority to create a passed pawn`);
+    }
+  }
+  if (behind && endgame && !ideas.length) add(1, 'hold on: keep the king close to the enemy pawns and blockade them');
+
+  // Fallback: the side's least active piece (not still at home in the opening).
+  const worst = P.pieces.filter((q) => q.c === c && 'NBR'.includes(q.t) && relRank(q.sq, c) > 0)
+    .sort((x, y) => mobility(P, x) - mobility(P, y))[0];
+  if (worst && mobility(P, worst) <= 4) add(0.9, `improve the ${desc(worst)}, its least active piece`, [sqn(worst.sq)]);
+  add(0.1, 'improve its pieces and wait for a target');
+
+  const best = ideas.sort((x, y) => y.prio - x.prio)[0];
+  return { side: c, text: `${SIDE[c]} aims to ${best.text}.`, squares: best.squares };
 }
 
 // ------------------------------------------------------------------ summary
@@ -419,8 +576,9 @@ function summaryOf({ side, verdict, plan, pro, con, reasons, ptsDiff }) {
 /**
  * Explain a position. `line` is the engine's best line ({score, pv}, White-POV score), or
  * null when only the static picture is wanted. Throws on a bad FEN.
- * Returns { verdict, side, summary, pro, con, facts, plan, endgame } where pro/con are the
- * reasons favouring the better / the other side (each {side, w, kind, text, tag, squares}).
+ * Returns { verdict, side, summary, pro, con, goals, facts, plan, endgame } where pro/con are
+ * the reasons favouring the better / the other side (each {side, w, kind, text, tag, squares})
+ * and goals is each side's main aim, better side first (each {side, text, squares}).
  */
 export function explainPosition(fen, line = null) {
   const P = readBoard(fen);
@@ -449,8 +607,9 @@ export function explainPosition(fen, line = null) {
   const con = reasons.filter((r) => r.side === other(primary)).sort(byWeight).slice(0, 4);
   const ptsDiff = (M.pts.w - M.pts.b) * (side === 'b' ? -1 : 1);
   const summary = summaryOf({ side, verdict, plan, pro, con, reasons, ptsDiff });
+  const goals = [primary, other(primary)].map((c) => goalFor(P, M, endgame, reasons, c, side));
 
   if (!facts.some((f) => f.startsWith('Material'))) facts.unshift(`Material: White ${M.pts.w}, Black ${M.pts.b} (pawn 1, knight and bishop 3, rook 5, queen 9).`);
   if (endgame) facts.push('This is an endgame: kings should come forward, and passed pawns grow in value.');
-  return { verdict, side, summary, pro, con, facts, plan, endgame };
+  return { verdict, side, summary, pro, con, goals, facts, plan, endgame };
 }

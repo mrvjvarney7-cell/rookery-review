@@ -29,6 +29,7 @@ function explanationHtml(fen, line) {
     + `<div class="ex-rookie"><span class="ex-av">${coachSvg(30)}</span><p class="ex-summary">${esc(ex.summary)}</p></div>`;
   if (ex.side) html += list(`Why ${SIDE[ex.side]} is better`, ex.pro) + list(`What ${SIDE[other(ex.side)]} has`, ex.con);
   else html += list('White\'s pluses', ex.pro) + list('Black\'s pluses', ex.con);
+  html += list('What each side is playing for', ex.goals);
   html += '<h4 class="ex-h">Stockfish\'s plan</h4>';
   if (ex.plan) {
     const moves = numberedLine(fen, ex.plan.san).map(({ num, san }) => (num ? `${num} ` : '') + esc(san)).join(' ');

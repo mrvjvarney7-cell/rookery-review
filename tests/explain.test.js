@@ -20,7 +20,7 @@ test('explain: exchange v two pawns, weak pawns, tied defenders', () => {
   assert(find(ex, /two pawns for the exchange/).side === 'b', 'pawns credited to Black');
   const weak = find(ex, /Black's pawns are weak/);
   assert(weak && weak.side === 'w' && /a4, c4, f5, f7 and h7/.test(weak.text) && /f-pawns are doubled/.test(weak.text), 'weak pawns');
-  const b2 = find(ex, /pawn on b2/);
+  const b2 = find(ex, /pawn on b2 is attacked/);
   assert(b2 && b2.side === 'b' && /bishop on a3 is tied/.test(b2.text), 'a3 bishop tied to b2');
   assert(find(ex, /bishop on d3 is tied/), 'd3 bishop tied to c4');
   assert(find(ex, /passed pawn on f5/).side === 'b', 'passed f-pawn');
@@ -102,4 +102,31 @@ test('explain: a pinned piece cannot win what it attacks', () => {
   // Without the pin (queen on f6) the same capture is real.
   const free = explainPosition('5k1r/p4p2/5q2/7p/8/7n/6PP/3Q2K1 w - - 0 1', { score: { cp: 300 }, pv: [] });
   assert(find(free, /win the knight on h3/), 'the unpinned pawn can take the knight');
+});
+
+// White is four pawns up; the e1 rook has the open e-file up to Black's king on f8.
+const OPEN_FILE = '2b2k1r/p1p2p2/Pr4qb/3P3p/1PBP1n2/1NP2Q2/5PPP/R1B1RK2 b - - 0 25';
+
+test('explain: long-range rooks and bishops', () => {
+  const ex = explainPosition(OPEN_FILE, { score: { cp: 487 }, pv: [] });
+  const rook = find(ex, /rook on e1/);
+  assert(rook && rook.side === 'w', 'e1 rook credited to White');
+  assert(/open e-file all the way to e8, right beside Black's king on f8/.test(rook.text), rook.text);
+  // A bishop on the long diagonal pointing at the king's pawn.
+  const diag = explainPosition('r4rk1/pp3ppp/2n5/8/8/1P3N2/PB3PPP/R4RK1 w - - 0 15', { score: { cp: 60 }, pv: [] });
+  const b2 = find(diag, /bishop on b2 has a long, open diagonal/);
+  assert(b2 && b2.side === 'w' && /hits the pawn on g7, right beside Black's king/.test(b2.text), 'b2 bishop sweeps to g7');
+});
+
+test('explain: each side\'s main goal', () => {
+  const goal = (fen, cp, side) => explainPosition(fen, { score: { cp }, pv: [] }).goals.find((g) => g.side === side).text;
+  assert(/^White aims to build an attack against Black's king on the kingside/.test(goal(OPEN_FILE, 487, 'w')), 'White attacks');
+  assert(/^Black aims to stir up counterplay against White's king on f1/.test(goal(OPEN_FILE, 487, 'b')), 'Black looks for counterplay');
+  const e4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+  assertEqual(goal(e4, 30, 'w'), 'White aims to finish developing: bring the knights and bishops into play and castle.');
+  const ending = '8/5pk1/6p1/1P6/8/6P1/5PK1/8 w - - 0 40';
+  assert(/^White aims to push the passed pawn on b5/.test(goal(ending, 250, 'w')), 'White pushes the b-pawn');
+  assert(/^Black aims to stop the passed pawn on b5/.test(goal(ending, 250, 'b')), 'Black stops it');
+  const ex = explainPosition(OPEN_FILE, { score: { cp: 487 }, pv: [] });
+  assertEqual(ex.goals.map((g) => g.side).join(), 'w,b', 'better side first');
 });
