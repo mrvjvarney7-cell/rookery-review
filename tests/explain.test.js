@@ -127,6 +127,9 @@ test('explain: each side\'s main goal', () => {
   const ending = '8/5pk1/6p1/1P6/8/6P1/5PK1/8 w - - 0 40';
   assert(/^White aims to push the passed pawn on b5/.test(goal(ending, 250, 'w')), 'White pushes the b-pawn');
   assert(/^Black aims to stop the passed pawn on b5/.test(goal(ending, 250, 'b')), 'Black stops it');
+  // A blocking king can't be removed, only driven away; a blocker of one's own steps aside.
+  assert(/^Black aims to drive White's king away from h3, in front of the passed pawn on h4/.test(goal('8/8/6P1/4k3/7p/7K/8/8 b - - 0 50', -300, 'b')), 'king blocker');
+  assert(/^White aims to move the knight on b6 out of the way of the passed pawn on b5/.test(goal('6k1/8/1N6/1P6/8/8/8/6K1 w - - 0 50', 400, 'w')), 'own blocker');
   const ex = explainPosition(OPEN_FILE, { score: { cp: 487 }, pv: [] });
   assertEqual(ex.goals.map((g) => g.side).join(), 'w,b', 'better side first');
 });

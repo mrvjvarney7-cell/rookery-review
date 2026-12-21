@@ -467,9 +467,15 @@ function goalFor(P, M, endgame, reasons, c, better) {
   const passed = I.passed.slice().sort((x, y) => relRank(y.sq, c) - relRank(x.sq, c))[0];
   if (passed) {
     const blocked = P.sq[passed.sq + (c === 'w' ? 8 : -8)];
+    const pawn = `the passed pawn on ${sqn(passed.sq)}`;
+    // A blocker of our own steps aside; an enemy king is driven off (it can't be taken);
+    // any other enemy piece is driven off or traded.
+    const unblock = !blocked ? null
+      : blocked.c === c ? `move the ${desc(blocked)} out of the way of ${pawn}, then push it`
+        : blocked.t === 'K' ? `drive ${SIDE[o]}'s king away from ${sqn(blocked.sq)}, in front of ${pawn}, then push it`
+          : `drive away or trade off the ${desc(blocked)} that blocks ${pawn}, then push it`;
     add(endgame ? 4 + 0.1 * relRank(passed.sq, c) : 1.2 + 0.2 * relRank(passed.sq, c),
-      blocked ? `remove the ${desc(blocked)} that blocks the passed pawn on ${sqn(passed.sq)}, then push it`
-        : `push the passed pawn on ${sqn(passed.sq)}${endgame ? ', with the king and pieces escorting it' : ''}`,
+      unblock || `push ${pawn}${endgame ? ', with the king and pieces escorting it' : ''}`,
       [sqn(passed.sq)]);
   }
 
