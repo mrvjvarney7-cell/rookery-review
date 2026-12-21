@@ -722,6 +722,10 @@ select option { background: #262522; }
 .rk-tuft { transform-origin: 50% 100%; }
 .rk-feather { transform-origin: center; }
 /* Each reaction swaps in its own eyes, brows, beak and crown (see rookieBird in icons.js). */
+/* The circle behind Rookie takes the move class's colour (--rc, set by reactions.js). */
+.rk-bg, .rk-rim { transition: fill .25s ease-out; }
+.react .rk-bg { fill: var(--rc); }
+.react .rk-rim { fill: color-mix(in srgb, var(--rc) 65%, #000); }
 .rk-alt { display: none; }
 .react-brilliant .rk-show-brilliant, .react-great .rk-show-great,
 .react-mistake .rk-show-mistake, .react-blunder .rk-show-blunder { display: inline; }

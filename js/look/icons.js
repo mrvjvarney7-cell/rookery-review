@@ -185,8 +185,8 @@ export function coachSvg(size = 56) {
   return `<svg width="${size}" height="${size}" viewBox="36 8 160 160" aria-hidden="true">`
     + `<defs><clipPath id="coachClip${n}"><circle cx="116" cy="88" r="80"/></clipPath></defs>`
     + `<g clip-path="url(#coachClip${n})">`
-    + `<rect x="36" y="8" width="160" height="160" fill="#4e7837"/>`
-    + `<circle cx="116" cy="88" r="75" fill="#81b64c"/>`
+    + `<rect class="rk-rim" x="36" y="8" width="160" height="160" fill="#4e7837"/>`
+    + `<circle class="rk-bg" cx="116" cy="88" r="75" fill="#81b64c"/>`
     + rookieBird(`C${n}`, true)
     + `</g></svg>`;
 }
