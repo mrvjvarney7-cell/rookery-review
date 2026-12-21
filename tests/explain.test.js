@@ -42,7 +42,7 @@ test('explain: main line that wins material', () => {
   assertEqual(plan.delta, 5);
   assert(/White comes out 5 points ahead/.test(plan.text) && /the rook on d2/.test(plan.text), plan.text);
   const ex = explainPosition(fen, { score: { cp: 800 }, pv: ['d1d2'] });
-  assert(/what Stockfish's main line wins/.test(ex.summary), ex.summary);
+  assert(/what (White|Black) wins in Stockfish's main line/.test(ex.summary), ex.summary);
   assert(!all(ex).some((r) => /main line/.test(r.text)), 'plan not repeated in the lists');
 });
 

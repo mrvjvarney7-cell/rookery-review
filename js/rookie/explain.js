@@ -544,7 +544,7 @@ function goalFor(P, M, endgame, reasons, c, better) {
 function summaryOf({ side, verdict, plan, pro, con, reasons, ptsDiff }) {
   const byWeight = (x, y) => y.w - x.w;
   let tags = pro.filter((r) => r.kind !== 'material' || ptsDiff < 1).slice(0, 2).map((r) => r.tag);
-  if (side && plan && plan.side === side && !plan.mate && Math.abs(plan.delta) >= 1) tags = [...tags.slice(0, 1), "what Stockfish's main line wins"];
+  if (side && plan && plan.side === side && !plan.mate && Math.abs(plan.delta) >= 1) tags = [...tags.slice(0, 1), `what ${SIDE[side]} wins in Stockfish's main line`];
   let summary;
   if (side && !pro.length && !(plan && plan.mate)) {
     summary = `None of the usual rules of thumb favour ${SIDE[side]} here, so the edge is concrete: it is in the moves. Follow Stockfish's plan below.`;
@@ -558,7 +558,7 @@ function summaryOf({ side, verdict, plan, pro, con, reasons, ptsDiff }) {
   } else if (ptsDiff >= 1) {
     summary = `${SIDE[side]} is ${points(ptsDiff)} up in material` + (tags.length ? `, helped by ${joinList(tags)}.` : '.');
   } else if (ptsDiff <= -1) {
-    summary = tags.length ? `${SIDE[side]} is behind on material but has more than enough for it: ${joinList(tags)}.`
+    summary = tags.length ? `${SIDE[side]} is down material but has more than enough compensation: ${joinList(tags)}.`
       : `${SIDE[side]} is behind on material, but the engine sees concrete play that makes up for it. Follow the main line below.`;
   } else {
     summary = tags.length ? `Material is level on points, so the edge comes from ${joinList(tags)}.`
