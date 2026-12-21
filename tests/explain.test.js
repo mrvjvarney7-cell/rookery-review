@@ -1,9 +1,11 @@
-import { test, assert, assertEqual } from './harness.js';
-import { STARTPOS } from '../js/chess.js';
-import { explainPosition, describeLine, verdictOf, joinList } from '../js/explain.js';
+import { test, assert, assertEqual, assertThrows } from './harness.js';
+import { STARTPOS } from '../js/chess/chess.js';
+import { explainPosition } from '../js/rookie/explain.js';
+import { describeLine } from '../js/rookie/mainline.js';
 
 const all = (ex) => [...ex.pro, ...ex.con];
 const find = (ex, re) => all(ex).find((r) => re.test(r.text));
+const ofKind = (ex, kind, side) => all(ex).filter((r) => r.kind === kind && r.side === side);
 
 // Rook + bishop + 3 pawns v two bishops + 5 pawns, Black to move (Stockfish: Black better).
 const EXCHANGE = '8/5pkp/8/4bp2/p1p5/B2b3P/PP3K2/2R5 b - - 0 30';
@@ -26,8 +28,11 @@ test('explain: exchange v two pawns, weak pawns, tied defenders', () => {
   assert(find(ex, /rook is usually stronger than a bishop/).side === 'w', 'endgame rule');
   assert(/^White has the exchange \(a rook for a bishop\), but material is level/.test(ex.summary), ex.summary);
   assert(ex.endgame, 'endgame detected');
-  const marked = b2.squares.map((s) => 'abcdefgh'[s & 7] + ((s >> 3) + 1)).sort();
-  assertEqual(marked.join(' '), 'a3 b2 e5');
+  assertEqual([...b2.squares].sort().join(' '), 'a3 b2 e5');
+  assertEqual(ofKind(ex, 'material', 'w').length, 1, 'one material reason each');
+  assertEqual(ofKind(ex, 'material', 'b').length, 1);
+  assertEqual(ofKind(ex, 'pressure', 'b').length, 1, 'Black presses b2');
+  assertEqual(ofKind(ex, 'pressure', 'w').length, 1, 'White presses c4');
 });
 
 test('explain: main line that wins material', () => {
@@ -56,21 +61,19 @@ test('explain: loose piece and advanced passed pawn', () => {
   assert(r && r.side === 'b' && /nothing defends it/.test(r.text), 'hanging knight');
   const pp = explainPosition('8/1P6/8/8/8/8/k7/4K3 w - - 0 1', null);
   const p = find(pp, /passed pawn on b7/);
-  assert(p && p.side === 'w' && /one square from queening/.test(p.text), 'advanced passer');
+  assert(p && p.side === 'w' && p.kind === 'pawns' && /one square from queening/.test(p.text), 'advanced passer');
+  assertEqual(p.squares.join(), 'b7');
   assertEqual(pp.side, 'w');
 });
 
-test('explain: start position, verdicts, bad input', () => {
+test('explain: start position and bad input', () => {
   const ex = explainPosition(STARTPOS, { score: { cp: 20 }, pv: ['e2e4'] });
   assertEqual(ex.side, null);
   assertEqual(ex.verdict.text, 'The position is about equal');
   assert(ex.facts.includes('Material is level.'), 'level material');
-  assertEqual(verdictOf({ cp: 60 }).text, 'White is slightly better');
-  assertEqual(verdictOf({ cp: -250 }).text, 'Black is winning');
-  assertEqual(verdictOf({ mate: -3 }).text, 'Black is winning: mate in 3');
-  assertEqual(verdictOf(null).side, null);
-  assertEqual(explainPosition('not a fen', null), null);
-  assertEqual(joinList(['a', 'b', 'c']), 'a, b and c');
+  assertEqual(all(ex).filter((r) => r.kind === 'material').length, 0);
+  assertThrows(() => explainPosition('not a fen', null), /FEN/);
+  assertThrows(() => describeLine('not a fen', { score: { cp: 0 }, pv: ['e2e4'] }), /FEN/);
 });
 
 // Gukesh v Sindarov-style ending, White to move after ...Qd2: no fake threats, real pluses.

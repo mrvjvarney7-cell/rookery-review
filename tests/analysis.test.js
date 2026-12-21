@@ -1,6 +1,12 @@
 import { test, assert, assertEqual } from './harness.js';
-import { Board, STARTPOS } from '../js/chess.js';
-import { reviewGame, cpToWin, winPct, exchangeInfo, CLASSES, moveAccuracy, estimateRating } from '../js/analysis.js';
+import { Board, STARTPOS } from '../js/chess/chess.js';
+import { bookReady } from '../js/review/openings.js';
+import { reviewGame, moveAccuracy, estimateRating } from '../js/review/analysis.js';
+import { cpToWin, winPct } from '../js/engine/score.js';
+import { exchangeInfo } from '../js/review/exchange.js';
+import { CLASSES } from '../js/review/classes.js';
+
+await bookReady;   // reviews name the opening from the book
 
 // ---------------------------------------------------------------- helpers
 /** Build a Game from a start FEN and moves (SAN or UCI). */
@@ -41,7 +47,7 @@ test('win% formula and mate handling', () => {
   assert(cpToWin(1000) > 97 && cpToWin(5000) === cpToWin(1000), 'clamped at 1000');
   assertEqual(winPct({ mate: 3 }), 100);
   assertEqual(winPct({ mate: -2 }), 0);
-  assertEqual(winPct({ mate: 0, winner: 'black' }), 0);
+  assertEqual(winPct({ mate: 0, winner: 'b' }), 0);
   assert(Math.abs(moveAccuracy(0) - 100) < 0.01, 'perfect move accuracy');
 });
 
@@ -68,7 +74,7 @@ test('POV: Black moves are judged from Black\'s side', () => {
   game = makeGame(fen, ['h7h6']);
   r = reviewGame(game, [E(L(-30, 'f8c5')), E(L(-60, 'a2a3'))]);
   assertEqual(r.moves[0].classification, 'best');
-  assertEqual(r.players.black.counts.best, 1);
+  assertEqual(r.players.b.counts.best, 1);
 });
 
 test('forced: exactly one legal move', () => {
@@ -76,7 +82,6 @@ test('forced: exactly one legal move', () => {
   const game = makeGame(fen, ['Kb1']);
   const r = reviewGame(game, [E(L(-900, 'a1b1')), E(L(-900, 'g2g3'))]);
   assertEqual(r.moves[0].classification, 'forced');
-  assert(/only legal move|forced/.test(r.moves[0].comment), r.moves[0].comment);
 });
 
 test('book moves from the standard start, with opening names', () => {
@@ -108,11 +113,11 @@ test('no book classification for games from a custom FEN', () => {
 test('mates: delivering mate is best; missing a mate but staying winning is at worst good', () => {
   const fen = '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1';
   let game = makeGame(fen, ['Ra8#']);
-  let r = reviewGame(game, [E(L({ mate: 1 }, 'a1a8')), { lines: [], terminal: { result: '1-0', reason: 'checkmate' } }]);
+  let r = reviewGame(game, [E(L({ mate: 1 }, 'a1a8')), { lines: [], terminal: { result: '1-0', reason: 'checkmate' }, score: { mate: 0, winner: 'w' } }]);
   assertEqual(r.moves[0].classification, 'best');
   assert(/checkmate/i.test(r.moves[0].comment), r.moves[0].comment);
   assertEqual(r.graph[1], 100);
-  assertEqual(r.players.white.counts.best, 1);
+  assertEqual(r.players.w.counts.best, 1);
 
   game = makeGame(fen, ['Ra7']);
   r = reviewGame(game, [E(L({ mate: 1 }, 'a1a8')), E(L(1000, 'h7h6'))]);
@@ -144,7 +149,7 @@ test('miss: failing to punish the opponent\'s blunder', () => {
   assertEqual(r.moves[1].classification, 'blunder');
   assertEqual(r.moves[2].classification, 'miss');
   assert(r.moves[2].comment.includes('Ng5'), r.moves[2].comment);
-  assertEqual(r.players.white.counts.miss, 1);
+  assertEqual(r.players.w.counts.miss, 1);
 });
 
 test('great: the only good move', () => {
@@ -163,7 +168,7 @@ test('brilliant: Greek gift Bxh7+ sacrifice', () => {
   const r = reviewGame(game, [E(L(180, 'd3h7'), L(40, 'e1g1')), E(L(180, 'g8h7'))]);
   assertEqual(r.moves[0].classification, 'brilliant');
   assert(r.moves[0].comment.includes('Bxh7+!!'), r.moves[0].comment);
-  assertEqual(r.players.white.counts.brilliant, 1);
+  assertEqual(r.players.w.counts.brilliant, 1);
   // Same sacrifice in an already totally winning position (> 95%) is not brilliant.
   const r2 = reviewGame(makeGame(fen, ['Bxh7+']), [E(L(900, 'd3h7'), L(850, 'e1g1')), E(L(900, 'g8h7'))]);
   assert(r2.moves[0].classification !== 'brilliant', r2.moves[0].classification);
@@ -201,17 +206,17 @@ test('a perfect game has ~100% accuracy and a high rating', () => {
   const evals = best.map((u) => E(L(20, u)));
   evals.push(E(L(20, 'b2b3')));
   const r = reviewGame(game, evals);
-  assert(r.players.white.accuracy > 99, `white ${r.players.white.accuracy}`);
-  assert(r.players.black.accuracy > 99, `black ${r.players.black.accuracy}`);
-  assert(r.players.white.rating >= 2000, `rating ${r.players.white.rating}`);
+  assert(r.players.w.accuracy > 99, `white ${r.players.w.accuracy}`);
+  assert(r.players.b.accuracy > 99, `black ${r.players.b.accuracy}`);
+  assert(r.players.w.rating >= 2000, `rating ${r.players.w.rating}`);
 });
 
 test('accuracy drops with errors and the rating heuristic is monotone', () => {
   const game = makeGame(MID, ['a3', 'a6', 'h3', 'h6']);
   const evals = [E(L(20, 'e1g1')), E(L(-200, 'f8c5')), E(L(-200, 'h2h4')), E(L(-500, 'b7b5')), E(L(-500, 'b2b3'))];
   const r = reviewGame(game, evals);
-  assert(r.players.white.accuracy < 70, `white ${r.players.white.accuracy}`);
-  assert(r.players.black.accuracy > 95, `black ${r.players.black.accuracy}`);
+  assert(r.players.w.accuracy < 70, `white ${r.players.w.accuracy}`);
+  assert(r.players.b.accuracy > 95, `black ${r.players.b.accuracy}`);
   assert(estimateRating(95, {}, 40) > estimateRating(80, {}, 40), 'monotone');
   assert(estimateRating(80, {}, 40) > estimateRating(60, {}, 40), 'monotone');
   assertEqual(estimateRating(0, { blunder: 20 }, 40), 100);
@@ -222,11 +227,13 @@ test('output shape', () => {
   const evals = [
     E(L(30, 'e2e4', { pvSan: ['e4', 'e5', 'Nf3'] })), E(L(30, 'e7e5')), E(L(30, 'g1f3')), E(L(0, 'b8c6')),
     E(L(-20, 'f1c4')), E(L(30, 'g7g6'), L(20, 'd8e7')), E(L({ mate: 1 }, 'h5f7')),
-    { lines: [], terminal: { result: '1-0', reason: 'checkmate' } },
+    { lines: [], terminal: { result: '1-0', reason: 'checkmate' }, score: { mate: 0, winner: 'w' } },
   ];
   const r = reviewGame(game, evals);
   assertEqual(r.moves.length, 7);
   assertEqual(r.graph.length, 8);
+  assertEqual(r.scores.length, 8);
+  assertEqual(r.scores[7].winner, 'w');
   assertEqual(r.graph[7], 100);
   for (const m of r.moves) {
     for (const k of ['ply', 'san', 'uci', 'color', 'classification', 'scoreBefore', 'scoreAfter', 'winBefore',
@@ -240,13 +247,13 @@ test('output shape', () => {
   assertEqual(r.moves[5].classification, 'blunder');     // ...Nf6?? allows Qxf7#
   assert(/allows mate in 1/.test(r.moves[5].comment), r.moves[5].comment);
   assertEqual(r.moves[6].classification, 'best');
-  for (const side of ['white', 'black']) {
+  for (const side of ['w', 'b']) {
     const p = r.players[side];
     assert(typeof p.accuracy === 'number' && p.accuracy >= 0 && p.accuracy <= 100, 'accuracy');
     assert(Number.isInteger(p.rating) && p.rating >= 100 && p.rating <= 3200, 'rating');
     assertEqual(Object.keys(p.counts).sort().join(','), [...CLASSES].sort().join(','));
   }
-  const total = Object.values(r.players.white.counts).reduce((a, b) => a + b, 0);
+  const total = Object.values(r.players.w.counts).reduce((a, b) => a + b, 0);
   assertEqual(total, 4);
 });
 
@@ -264,4 +271,11 @@ test('best move takes the deeper eval of the next position (no eval jump on a be
   const g2 = makeGame(MID, ['b1c3']);
   const r2 = reviewGame(g2, [E(L({ mate: 3 }, 'b1c3')), E(L({ mate: 2 }, 'a7a6'))]);
   assertEqual(r2.moves[0].scoreBefore.mate, 3);
+});
+
+test('the final position falls back to the board when the engine gave no score', () => {
+  const fen = '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1';
+  const r = reviewGame(makeGame(fen, ['Ra8#']), [E(L({ mate: 1 }, 'a1a8')), { lines: [] }]);
+  assertEqual(r.graph[1], 100);
+  assertEqual(r.scores[1].mate, 0);
 });

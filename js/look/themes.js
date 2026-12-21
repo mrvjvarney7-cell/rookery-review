@@ -1,9 +1,11 @@
-// themes.js - board themes, piece sets and app colours, chosen in the Settings menu and
-// remembered in localStorage.
+// themes.js - board themes, piece sets, app colours and the reactions switch, chosen in the
+// Themes menu and remembered with the other settings (settings.js).
 //
-//   initThemes(buttonEl)   applies the saved choice and wires the gear button's menu
+//   initThemes(buttonEl, { onPieceSet(set) })   applies the saved choice, wires the Themes
+//                                               button's menu and reports the piece set to use
 
-import { PIECE_SETS, DEFAULT_SET, setPieceSet, pieceUrl, preloadSet } from './pieces.js';
+import { PIECE_SETS, DEFAULT_SET, pieceUrl, preloadSet } from './pieces.js';
+import { getSettings, setSettings, SETTING_DEFAULTS } from './settings.js';
 
 export const BOARD_THEMES = {
   green:    { name: 'Green',    light: '#ebecd0', dark: '#739552', hl: 'rgba(255, 255, 51, .5)' },
@@ -25,21 +27,11 @@ export const APP_THEMES = {
   forest:   { name: 'Forest',   bg: '#1f2a22', panel: '#18211b', panel2: '#131a15', panel3: '#2a382e' },
 };
 
-const KEY = 'rookery-review-theme';
-const DEFAULTS = { board: 'green', set: DEFAULT_SET, app: 'dark', reactions: 'on' };
+/** The settings this menu chooses; Reset puts only these back. */
+const MENU_KEYS = ['board', 'set', 'app', 'reactions'];
 
-function load() {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
-  catch { return { ...DEFAULTS }; }
-}
-function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } }
-
-let state = load();
-
-/** Whether Rookie and the board react to big moves (Themes menu). */
-export function reactionsOn() { return state.reactions !== 'off'; }
-
-export function applyTheme(s = state) {
+/** Colours of the chosen board and app theme, and the piece set for `onPieceSet`. */
+function applyTheme(s, onPieceSet) {
   const root = document.documentElement.style;
   const b = BOARD_THEMES[s.board] || BOARD_THEMES.green;
   root.setProperty('--light-sq', b.light);
@@ -50,13 +42,9 @@ export function applyTheme(s = state) {
   root.setProperty('--panel', a.panel);
   root.setProperty('--panel-2', a.panel2);
   root.setProperty('--panel-3', a.panel3);
-  setPieceSet(PIECE_SETS[s.set] ? s.set : DEFAULT_SET);   // older saved designs fall back
-  preloadSet();
-  // Pieces already on the page (board, promotion picker) keep their image: refresh them.
-  document.querySelectorAll('.piece[data-p]').forEach((el) => {
-    el.style.backgroundImage = `url("${pieceUrl(el.dataset.p)}")`;
-  });
-  document.dispatchEvent(new CustomEvent('themechange', { detail: { ...s } }));
+  const set = PIECE_SETS[s.set] ? s.set : DEFAULT_SET;   // older saved designs fall back
+  preloadSet(set);
+  onPieceSet(set);
 }
 
 function buildMenu(menu) {
@@ -88,23 +76,23 @@ function buildMenu(menu) {
     </div>`;
 }
 
-function markActive(menu) {
+function markActive(menu, s) {
   menu.querySelectorAll('.th-opt').forEach((b) => {
-    b.classList.toggle('active', state[b.dataset.kind] === b.dataset.key);
-    b.setAttribute('aria-pressed', state[b.dataset.kind] === b.dataset.key ? 'true' : 'false');
+    const on = s[b.dataset.kind] === b.dataset.key;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
 }
 
-export function initThemes(button) {
-  applyTheme();
-  if (!button) return;
+export function initThemes(button, { onPieceSet }) {
+  applyTheme(getSettings(), onPieceSet);
   const menu = document.createElement('div');
   menu.className = 'theme-menu';
   menu.hidden = true;
   menu.setAttribute('role', 'dialog');
   menu.setAttribute('aria-label', 'Themes');
   buildMenu(menu);
-  markActive(menu);
+  markActive(menu, getSettings());
   document.body.appendChild(menu);
 
   const place = () => {
@@ -121,15 +109,16 @@ export function initThemes(button) {
   });
   menu.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (e.target.closest('[data-reset]')) { state = { ...DEFAULTS }; }
+    let patch;
+    if (e.target.closest('[data-reset]')) patch = Object.fromEntries(MENU_KEYS.map((k) => [k, SETTING_DEFAULTS[k]]));
     else {
       const opt = e.target.closest('.th-opt');
       if (!opt) return;
-      state = { ...state, [opt.dataset.kind]: opt.dataset.key };
+      patch = { [opt.dataset.kind]: opt.dataset.key };
     }
-    save(state);
-    applyTheme();
-    markActive(menu);
+    const s = setSettings(patch);
+    applyTheme(s, onPieceSet);
+    markActive(menu, s);
   });
   document.addEventListener('click', () => { if (!menu.hidden) close(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { close(); button.focus(); } }, true);

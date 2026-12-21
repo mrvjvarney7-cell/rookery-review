@@ -1,12 +1,15 @@
 // board.js - interactive chess board component.
 //
-//   const board = new BoardView(el, { onMove(move, {dragged}) {} });
+//   const board = new BoardView(el, { onMove(move, {dragged}) {}, pieceSet: 'cburnett' });
 //   board.setPosition(fen, { lastMove: {from, to}, badge: {square, cls}, animate, check });
 //   board.setArrows([{from, to, color, opacity}]);
 //   board.setLegal(moves | null);   // [{from, to, promotion, uci, san, ...}] for the side to move
-//   board.setOrientation('white' | 'black'); board.flip();
+//   board.setOrientation('white' | 'black');
+//   board.setMarks(['c4', ...] | null);           // outline squares
+//   board.setPieceSet('merida');                  // redraws the pieces in that set
+//   board.react(cls, square, color);              // brilliant/great/mistake/blunder effect
 
-import { pieceUrl } from './pieces.js';
+import { pieceUrl, DEFAULT_SET } from './pieces.js';
 import { icon } from './icons.js';
 
 const FILES = 'abcdefgh';
@@ -31,9 +34,10 @@ const sqFile = (sq) => FILES.indexOf(sq[0]);
 const sqRank = (sq) => parseInt(sq[1], 10) - 1;
 
 export class BoardView {
-  constructor(el, { onMove } = {}) {
+  constructor(el, { onMove, pieceSet = DEFAULT_SET } = {}) {
     this.el = el;
     this.onMove = onMove || (() => {});
+    this.pieceSet = pieceSet;
     this.orientation = 'white';
     this.fen = null;
     this.pieces = new Map();       // square -> element
@@ -43,6 +47,7 @@ export class BoardView {
     this.badge = null;
     this.arrows = [];
     this.checkSq = null;
+    this.marks = null;
     this.drag = null;
     this.promo = null;
 
@@ -143,7 +148,12 @@ export class BoardView {
     this._renderBadge();
     this._closePromo();
   }
-  flip() { this.setOrientation(this.orientation === 'white' ? 'black' : 'white'); }
+
+  setPieceSet(set) {
+    if (set === this.pieceSet) return;
+    this.pieceSet = set;
+    for (const el of this.pieces.values()) el.style.backgroundImage = `url("${pieceUrl(el.dataset.p, set)}")`;
+  }
 
   setPosition(fen, { lastMove = null, badge = null, animate = false, check = false } = {}) {
     this._cancelDrag();
@@ -209,7 +219,7 @@ export class BoardView {
         el = document.createElement('div');
         el.className = 'piece';
         el.dataset.p = p;
-        el.style.backgroundImage = `url("${pieceUrl(p)}")`;
+        el.style.backgroundImage = `url("${pieceUrl(p, this.pieceSet)}")`;
         el.style.transition = 'none';
         this.pieceLayer.appendChild(el);
       }
@@ -431,7 +441,7 @@ export class BoardView {
       b.type = 'button';
       b.className = 'promo-opt';
       b.title = { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' }[p];
-      b.style.backgroundImage = `url("${pieceUrl(color + p.toUpperCase())}")`;
+      b.style.backgroundImage = `url("${pieceUrl(color + p.toUpperCase(), this.pieceSet)}")`;
       b.addEventListener('pointerdown', (e) => e.stopPropagation());
       b.addEventListener('click', (e) => {
         e.stopPropagation();

@@ -2,18 +2,15 @@
 //
 //   playMoveSound(san, { gameOver })   picks move / capture / check / castle / promote / end
 //   playSound('brilliant' | 'great' | 'mistake' | 'blunder')   reaction stings
-//   isSoundOn(), setSoundOn(bool)      remembered in localStorage
+//   isSoundOn(), setSoundOn(bool)      remembered with the other settings (settings.js)
 
-const KEY = 'rookery-review-sound';
-let on = (() => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } })();
+import { getSetting, setSettings } from './settings.js';
+
 let ctx = null;
 let noiseBuf = null;
 
-export function isSoundOn() { return on; }
-export function setSoundOn(v) {
-  on = !!v;
-  try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private mode */ }
-}
+export function isSoundOn() { return getSetting('sound') !== 'off'; }
+export function setSoundOn(v) { setSettings({ sound: v ? 'on' : 'off' }); }
 
 function audio() {
   if (!ctx) {
@@ -80,14 +77,14 @@ const SOUNDS = {
 };
 
 export function playSound(kind) {
-  if (!on || !SOUNDS[kind]) return;
+  if (!isSoundOn() || !SOUNDS[kind]) return;
   const a = audio();
   if (!a) return;
   try { SOUNDS[kind](a.currentTime + 0.01); } catch { /* audio unavailable */ }
 }
 
 export function playMoveSound(san, { gameOver = false } = {}) {
-  if (!on || !san) return;
+  if (!isSoundOn() || !san) return;
   const s = String(san);
   let kind = 'move';
   if (s.includes('=')) kind = 'promote';

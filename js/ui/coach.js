@@ -1,0 +1,70 @@
+// coach.js - Rookie's speech bubble above the graph: progress, the game summary, a comment
+// on the shown move, side-line notes and (retry.js) the retry challenge.
+
+import { CLASS_PHRASE, RETRY_CLASSES, NO_BETTER_MOVE } from '../review/classes.js';
+import { icon, uiIcon, CLASS_COLORS } from '../look/icons.js';
+import { SIDE } from '../chess/words.js';
+import { ENGINE_NAME } from '../engine/engine.js';
+import { S } from './state.js';
+import { currentFen, isExploring, totalPlies, terminalAt } from './position.js';
+import { retryBubble } from './retry.js';
+import { $, esc, chip } from './dom.js';
+
+export const rookieEl = () => document.querySelector('#coach .coach-id');
+
+export function coachHtml(head, body, extra = '') {
+  return `<div class="bubble-head">${head}</div>${body ? `<p>${body}</p>` : ''}${extra}`;
+}
+
+export const bestLineHtml = (sans) => `<div class="best-line">${icon('best', 16)}<span>Best line: <b>${esc(sans.slice(0, 6).join(' '))}</b></span></div>`;
+
+/** "Checkmate. White wins." / "Stalemate: the game would be drawn." */
+export const terminalText = (term) => (term.mate === 0 ? `Checkmate. ${SIDE[term.winner]} wins.` : 'Stalemate: the game would be drawn.');
+
+const RESULT_TEXT = { '1-0': 'White won.', '0-1': 'Black won.', '1/2-1/2': 'The game was drawn.' };
+const acc = (p) => (typeof p.accuracy === 'number' ? p.accuracy.toFixed(1) : '–');
+
+function exploringBubble() {
+  const fen = currentFen(S);
+  const live = S.live?.fen === fen ? S.live : null;
+  const term = terminalAt(fen);
+  const sc = term || live?.lines[0]?.score;
+  let body;
+  if (term) body = terminalText(term);
+  else if (live?.lines[0]?.pvSan?.length) body = `You're exploring a side line. The engine likes <b>${esc(live.lines[0].pvSan[0])}</b> here.`;
+  else body = "You're exploring a side line. Thinking…";
+  return coachHtml(`<span class="bh-title">Exploring</span><span class="spacer"></span>${sc ? chip(sc) : ''}`, body);
+}
+
+function summaryBubble() {
+  const { players, opening } = S.review;
+  const body = !totalPlies(S) ? 'This game has no moves to review.'
+    : `White accuracy <b>${acc(players.w)}</b> vs Black <b>${acc(players.b)}</b>.`
+      + (opening ? ` Opening: <b>${esc(opening)}</b>.` : '') + ` ${RESULT_TEXT[S.game.result] || ''}`;
+  return coachHtml('<span class="bh-title">Game summary</span>', body);
+}
+
+function moveBubble() {
+  const rm = S.review.moves[S.ply - 1];
+  const cls = rm.classification;
+  const head = `${icon(cls, 24)}<span class="bh-title"><b style="color:${CLASS_COLORS[cls]}">${esc(rm.san)}</b> ${esc(CLASS_PHRASE[cls])}</span>`
+    + `<span class="spacer"></span>${chip(rm.scoreAfter)}`;
+  let extra = '';
+  if (rm.bestSan && rm.bestUci !== rm.uci && !NO_BETTER_MOVE.has(cls)) extra = bestLineHtml(rm.bestPvSan.length ? rm.bestPvSan : [rm.bestSan]);
+  if (RETRY_CLASSES.has(cls) && rm.bestUci) {
+    extra += `<div class="coach-acts"><button type="button" class="btn-secondary coach-btn" data-act="retry" data-ply="${S.ply}">${uiIcon('flip', 15)} Retry with Rookie</button></div>`;
+  }
+  return coachHtml(head, esc(rm.comment), extra);
+}
+
+export function renderCoach() {
+  const el = $('coachBubble');
+  if (S.running) {
+    el.innerHTML = coachHtml('<span class="bh-title">Analysing your game…</span>',
+      `${ENGINE_NAME} is checking every move. The graph fills in as it goes.`);
+  } else if (!S.review) el.innerHTML = coachHtml('<span class="bh-title">Ready when you are</span>', '');
+  else if (S.retry) el.innerHTML = retryBubble();
+  else if (isExploring(S)) el.innerHTML = exploringBubble();
+  else if (S.ply === 0) el.innerHTML = summaryBubble();
+  else el.innerHTML = moveBubble();
+}

@@ -1,0 +1,30 @@
+name: Tests
+
+# Runs tests/tests.html in headless Chromium. Called by pages.yml before every deploy, and on
+# its own for pull requests and branches other than main.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch Stockfish 19 (checksum-verified)
+        run: python get_engine.py
+      - name: Install Playwright's Chromium
+        run: |
+          pip install playwright==1.48.0
+          python -m playwright install --with-deps chromium
+      - name: Run the browser tests
+        run: python tools/run_tests.py

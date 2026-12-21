@@ -14,27 +14,24 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
-env:
-  STOCKFISH_JS_VERSION: "19.0.2"
-
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   build:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-      # The Stockfish 19 WebAssembly builds are ~100 MB, so they are not committed:
-      # they are fetched from the official stockfish.js npm package at deploy time.
+      # The Stockfish 19 WebAssembly builds are ~100 MB, so they are not committed: they are
+      # fetched from the stockfish.js npm package at deploy time and checked against npm's
+      # published sha512 (get_engine.py).
       - name: Fetch Stockfish 19 (stockfish.js) engines
-        run: |
-          mkdir -p /tmp/sf engine
-          curl -fsSL "https://registry.npmjs.org/stockfish/-/stockfish-${STOCKFISH_JS_VERSION}.tgz" -o /tmp/sf/sf.tgz
-          tar -xzf /tmp/sf/sf.tgz -C /tmp/sf
-          cp /tmp/sf/package/bin/stockfish-19-lite-single.js /tmp/sf/package/bin/stockfish-19-lite-single.wasm \
-             /tmp/sf/package/bin/stockfish-19-single.js /tmp/sf/package/bin/stockfish-19-single.wasm \
-             engine/
-          cp /tmp/sf/package/Copying.txt engine/COPYING.txt
-          ls -la engine
+        run: python get_engine.py
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -1,25 +1,29 @@
 // engine.js - Stockfish 19 (WebAssembly, stockfish.js) in a Web Worker, plus the review runner.
 //
 //   const eng = new Engine('lite');            // 'lite' (~2 MB) | 'full' (~99 MB)
-//   await eng.init();
+//   await eng.init(onLoadProgress);            // every caller's callback hears the download
 //   const lines = await eng.analyse(fen, {depth: 18, multipv: 3, onInfo, signal});
 //   const evals = await runReview(eng, game, {depth: 14, onProgress, signal});
 //
-// Scores leaving this module are White's point of view: {cp} or {mate}.
+// Scores leaving this module are White's point of view (score.js).
 // Searches are queued: one search at a time per Engine.
+// Upgrading Stockfish: get_engine.py (version, files, hash), ENGINE_FILES and ENGINE_NAME.
 
-import { Board, sanLine } from './chess.js';
+import { Board } from '../chess/chess.js';
+import { sanLine } from '../chess/pgn.js';
+import { terminalScore } from './score.js';
+
+/** The engine's name as the page shows it. */
+export const ENGINE_NAME = 'Stockfish 19';
+export const flavorLabel = (flavor) => `${ENGINE_NAME}${flavor === 'full' ? '' : ' Lite'}`;
 
 const ENGINE_FILES = {
-  lite: '../engine/stockfish-19-lite-single.js',
-  full: '../engine/stockfish-19-single.js',
+  lite: '../../engine/stockfish-19-lite-single.js',
+  full: '../../engine/stockfish-19-single.js',
 };
 const HASH_MB = { lite: 64, full: 128 };
 
-function abortError() {
-  try { return new DOMException('The operation was aborted.', 'AbortError'); }
-  catch { const e = new Error('The operation was aborted.'); e.name = 'AbortError'; return e; }
-}
+const abortError = () => new DOMException('The operation was aborted.', 'AbortError');
 
 /** Parse a UCI "info" line. Returns null unless it carries a score and a pv.
  *  Score is side-to-move POV here. */
@@ -68,24 +72,30 @@ export class Engine {
     this._chain = Promise.resolve();
     this._multipv = null;
     this._initPromise = null;
+    this._progress = new Set();
     this._dead = null;
     this.name = null;
   }
 
+  /** Start the worker (once). `onLoadProgress` gets the wasm download's progress objects;
+   *  callers that arrive while it is still loading are added to the listeners. */
   init(onLoadProgress) {
+    if (onLoadProgress) this._progress.add(onLoadProgress);
     if (!this._initPromise) {
-      this._initPromise = this._start(onLoadProgress);
-      this._initPromise.catch(() => {});
+      this._initPromise = this._start();
+      this._initPromise.catch(() => {}).finally(() => this._progress.clear());
     }
     return this._initPromise;
   }
 
-  async _start(onLoadProgress) {
+  async _start() {
     this._worker = new Worker(this.url);
     this._worker.onmessage = (ev) => {
       const d = ev.data;
       if (typeof d !== 'string') {           // wasm download progress objects
-        if (onLoadProgress && d && typeof d === 'object') { try { onLoadProgress(d); } catch { /* ignore */ } }
+        if (d && typeof d === 'object') {
+          for (const cb of this._progress) { try { cb(d); } catch (e) { console.error(e); } }
+        }
         return;
       }
       for (const line of d.split('\n')) {
@@ -95,7 +105,7 @@ export class Engine {
       }
     };
     this._worker.onerror = (ev) => {
-      this._fail(new Error(`Stockfish failed to load (${ev.message || 'worker error'})`));
+      this._fail(new Error(`Stockfish stopped working (${ev.message || 'worker error'})`));
       ev.preventDefault?.();
     };
     this._send('uci');
@@ -104,7 +114,11 @@ export class Engine {
     await this._ready();
   }
 
+  /** True once the worker has crashed or been terminated: it will never answer again. */
+  get dead() { return this._dead != null; }
+
   _fail(err) {
+    if (this._dead) return;
     this._dead = err;
     for (const h of [...this._handlers]) h(null, err);
   }
@@ -160,7 +174,7 @@ export class Engine {
       await this.init();
       if (signal?.aborted) throw abortError();
       const board = new Board(fen);           // throws on a bad FEN
-      if (!board.legalMoves().length) return [];
+      if (!board.legalMoves({ san: false }).length) return [];
       return this._search(board.fen(), board.turn, { depth, multipv, movetime, onInfo, signal });
     });
   }
@@ -230,19 +244,21 @@ export class Engine {
     return lines;
   }
 
+  /** Stop the worker on purpose. Searches still waiting reject with an AbortError, as when
+   *  their own signal is aborted, so callers do not report it as an engine failure. */
   terminate() {
     if (this._worker) { this._worker.terminate(); this._worker = null; }
-    this._fail(new Error('engine terminated'));
+    this._fail(abortError());
   }
 }
 
 /** Analyse every position of `game` (from parsePgn): position i = before ply i+1, position N
  *  = final. Returns evals[0..N] = {lines: [{multipv, depth, score, pv, pvSan}] (≤ 2, best
  *  first, White POV)} or, for a final position without legal moves,
- *  {lines: [], terminal: {result, reason}}.
- *  onProgress({index, done, total, score}) after each position; for a terminal position
- *  score is {mate: 0, winner: 'white'|'black'} (checkmate) or {cp: 0} (stalemate) and the
- *  event also carries `terminal`. Throws an AbortError when `signal` is aborted. */
+ *  {lines: [], terminal: {result, reason}, score} with score {mate: 0, winner} (checkmate)
+ *  or {cp: 0} (stalemate).
+ *  onProgress({index, done, total, score}) after each position.
+ *  Throws an AbortError when `signal` is aborted. */
 export async function runReview(engine, game, { depth = 14, onProgress, signal } = {}) {
   await engine.init();
   if (signal?.aborted) throw abortError();
@@ -257,13 +273,12 @@ export async function runReview(engine, game, { depth = 14, onProgress, signal }
   for (let i = total - 1; i >= 0; i--) {
     if (signal?.aborted) throw abortError();
     const board = new Board(fens[i]);
+    const term = terminalScore(board);
     let entry, score;
-    if (!board.legalMoves().length) {
-      const oc = board.outcome();
-      entry = { lines: [], terminal: { result: oc.result, reason: oc.reason } };
-      score = oc.reason === 'checkmate'
-        ? { mate: 0, winner: oc.result === '1-0' ? 'white' : 'black' }
-        : { cp: 0 };
+    if (term) {
+      const { result, reason } = board.outcome();
+      entry = { lines: [], terminal: { result, reason }, score: term };
+      score = term;
     } else {
       const lines = await engine.analyse(fens[i], { depth, multipv: 2, movetime: 5000, signal });
       if (signal?.aborted) throw abortError();
@@ -274,9 +289,7 @@ export async function runReview(engine, game, { depth = 14, onProgress, signal }
     evals[i] = entry;
     done++;
     if (onProgress) {
-      const ev = { index: i, done, total, score };
-      if (entry.terminal) ev.terminal = entry.terminal;
-      try { onProgress(ev); } catch (e) { console.error(e); }
+      try { onProgress({ index: i, done, total, score }); } catch (e) { console.error(e); }
     }
   }
   return evals;

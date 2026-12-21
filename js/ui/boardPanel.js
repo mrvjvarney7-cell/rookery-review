@@ -1,0 +1,85 @@
+// boardPanel.js - what surrounds the board: the player bars, the arrows and the eval bar.
+
+import { Board } from '../chess/chess.js';
+import { winPct, formatScore, formatBarScore } from '../engine/score.js';
+import { NO_BETTER_MOVE } from '../review/classes.js';
+import { uiIcon } from '../look/icons.js';
+import { S, stage } from './state.js';
+import { currentFen, isExploring, scoreAt, terminalAt, playerInfo } from './position.js';
+import { retryInProgress } from './retry.js';
+import { $, esc } from './dom.js';
+
+const BEST_ARROW = { color: '#81b64c', opacity: 0.8 };
+const HOVER_ARROW = { color: '#4f9fdc', opacity: 0.75 };
+const uciArrow = (uci) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+
+/** Headers of the game being reviewed, or of the pasted PGN before a review. */
+export const shownHeaders = () => (S.game || S.preview)?.headers || {};
+
+export function renderPlayers() {
+  const diff = new Board(currentFen(S)).material('w');
+  const bar = (color) => {
+    const { name, elo } = playerInfo(shownHeaders(), color);
+    const mat = color === 'w' ? diff : -diff;
+    const acc = S.review?.players[color].accuracy;
+    return `<span class="pavatar ${color}">${color === 'w' ? '♔' : '♚'}</span><span class="pname">${esc(name)}</span>`
+      + (elo ? `<span class="pelo">(${esc(elo)})</span>` : '')
+      + (mat > 0 ? `<span class="pmat">+${mat}</span>` : '')
+      + '<span class="spacer"></span>'
+      + (typeof acc === 'number' ? `<span class="pacc ${color}" title="Accuracy">${acc.toFixed(1)}</span>` : '');
+  };
+  const top = S.orientation === 'white' ? 'b' : 'w';
+  $('playerTop').innerHTML = bar(top);
+  $('playerBottom').innerHTML = bar(top === 'w' ? 'b' : 'w')
+    + `<button type="button" class="board-flip" data-flip title="Flip board (F)" aria-label="Flip board">${uiIcon('flip')}<span>Flip</span></button>`;
+}
+
+/** The best-move arrow (the engine's move in a side line, the better move after a game move)
+ *  and the arrow of the engine line under the mouse. None while a retry is being solved. */
+export function renderArrows() {
+  const arrows = [];
+  if (retryInProgress()) { stage.board.setArrows(arrows); return; }
+  if (S.showBest) {
+    if (isExploring(S)) {
+      const l = S.live?.fen === currentFen(S) ? S.live.lines[0] : null;
+      if (l?.pv?.[0]) arrows.push({ ...uciArrow(l.pv[0]), ...BEST_ARROW });
+    } else if (S.review && S.ply > 0) {
+      const rm = S.review.moves[S.ply - 1];
+      if (rm.bestUci && rm.bestUci !== rm.uci && !NO_BETTER_MOVE.has(rm.classification)) arrows.push({ ...uciArrow(rm.bestUci), ...BEST_ARROW });
+    }
+  }
+  if (S.hoverArrow) arrows.push({ ...S.hoverArrow, ...HOVER_ARROW });
+  stage.board.setArrows(arrows);
+}
+
+/** Arrow for engine line `idx` of the live analysis, or null. */
+export function lineArrow(idx) {
+  const l = S.live?.fen === currentFen(S) ? S.live.lines[idx] : null;
+  return l?.pv?.[0] ? uciArrow(l.pv[0]) : null;
+}
+
+/** The score the eval bar shows: the review's, a finished game's result, the live engine's,
+ *  or (while the engine is still starting) the last one shown. */
+function barScore() {
+  const fen = currentFen(S);
+  if (!S.game) return { cp: 0 };
+  return (!isExploring(S) && scoreAt(S, S.ply))
+    || terminalAt(fen)
+    || (S.live?.fen === fen && S.live.lines[0]?.score)
+    || S.barScore
+    || { cp: 0 };
+}
+
+export function renderEvalBar() {
+  const score = barScore();
+  S.barScore = score;
+  const w = winPct(score);
+  const bar = $('evalBar');
+  bar.classList.toggle('flipped', S.orientation === 'black');
+  $('evalFill').style.height = `${w}%`;
+  const text = $('evalText');
+  text.textContent = formatBarScore(score);
+  text.classList.toggle('on-white', w >= 50);
+  text.classList.toggle('on-black', w < 50);
+  bar.title = `Evaluation ${formatScore(score)}`;
+}

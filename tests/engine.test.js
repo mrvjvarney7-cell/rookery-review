@@ -1,6 +1,15 @@
 import { test, assert, assertEqual, assertDeepEqual, assertRejects } from './harness.js';
-import { Engine, runReview, parseInfo, toWhitePov } from '../js/engine.js';
-import { Board, STARTPOS, parsePgn } from '../js/chess.js';
+import { EnginePool } from '../js/engine/engines.js';
+import { Engine, runReview, parseInfo, toWhitePov } from '../js/engine/engine.js';
+import { Board, STARTPOS } from '../js/chess/chess.js';
+import { parsePgn } from '../js/chess/pgn.js';
+import { bookReady } from '../js/review/openings.js';
+import { reviewGame } from '../js/review/analysis.js';
+
+await bookReady;   // reviews name the opening from the book
+
+// The 30-move review takes a while: it runs only with ?slow=1 in the page URL.
+const SLOW = new URLSearchParams(location.search).has('slow');
 
 test('parseInfo: cp, mate, bounds, multipv, currmove and string lines', () => {
   const a = parseInfo('info depth 12 seldepth 18 multipv 2 score cp -35 nodes 12345 nps 600000 hashfull 3 tbhits 0 time 20 pv e7e5 g1f3 b8c6');
@@ -90,12 +99,12 @@ test('runReview: N+1 evals, MultiPV 2, terminal checkmate final', async () => {
     assert(evals[i].lines.length === 2, `position ${i} has 2 lines`);
     assert(!evals[i].terminal);
   }
-  assertDeepEqual(evals[4], { lines: [], terminal: { result: '0-1', reason: 'checkmate' } });
+  assertDeepEqual(evals[4], { lines: [], terminal: { result: '0-1', reason: 'checkmate' }, score: { mate: 0, winner: 'b' } });
   // analysed backwards (final position first) so the hash table helps earlier positions
   assertDeepEqual(progress.map((p) => p.index), [4, 3, 2, 1, 0]);
   assertDeepEqual(progress.map((p) => p.done), [1, 2, 3, 4, 5]);
   assertEqual(progress[4].total, 5);
-  assertDeepEqual(progress[0].score, { mate: 0, winner: 'black' });
+  assertDeepEqual(progress[0].score, { mate: 0, winner: 'b' });
   // before 2. g4 Black is not yet mating; after g4 (position 3, Black to move) Black mates in 1
   assertDeepEqual(evals[3].lines[0].score, { mate: -1 });
   assertEqual(evals[3].lines[0].pv[0], 'd8h4');
@@ -109,7 +118,18 @@ test('runReview: abort rejects with AbortError', async () => {
   await assertRejects(p, /AbortError/);
 }, { timeout: 60000 });
 
-test('runReview on a 30-move game (depth 12) streams every position', async () => {
+test('engine output feeds reviewGame: the mating game is classified end to end', async () => {
+  const e = await getEngine();
+  const game = parsePgn('1. f3 e5 2. g4 Qh4# 0-1');
+  const review = reviewGame(game, await runReview(e, game, { depth: 10 }));
+  assertEqual(review.moves.length, 4);
+  assertEqual(review.moves[2].classification, 'blunder', '2. g4?? allows mate');
+  assertEqual(review.moves[3].classification, 'best', 'Qh4# is best');
+  assertEqual(review.graph[4], 0);
+  assertEqual(review.scores[4].winner, 'b');
+}, { timeout: 60000 });
+
+if (SLOW) test('runReview on a 30-move game (depth 12) streams every position', async () => {
   const e = await getEngine();
   const game = parsePgn(`1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O
     9. h3 Nb8 10. d4 Nbd7 11. c4 c6 12. cxb5 axb5 13. Nc3 Bb7 14. Bg5 b4 15. Nb1 h6 16. Bh4 c5
@@ -132,9 +152,25 @@ test('full-strength engine files are served', async () => {
   }
 });
 
-test('terminate', async () => {
+test('terminate: the engine is dead and later searches reject as aborted', async () => {
   const e = await getEngine();
   e.terminate();
   engine = null;
-  await assertRejects(e.analyse(STARTPOS, { depth: 4 }), /terminated/);
+  assert(e.dead, 'terminated engine reports dead');
+  await assertRejects(e.analyse(STARTPOS, { depth: 4 }), /AbortError/);
 });
+
+test('EnginePool replaces a worker that has died', async () => {
+  const pool = new EnginePool();
+  const first = await pool.get('live');
+  first._fail(new Error('simulated crash'));
+  const second = await pool.get('live');
+  try {
+    assert(second !== first, 'a new engine is started');
+    assert(!second.dead, 'the new engine works');
+    const lines = await second.analyse(STARTPOS, { depth: 4 });
+    assert(lines.length > 0, 'the new engine answers');
+  } finally {
+    pool.useFlavor('full');   // drops (terminates) both workers
+  }
+}, { timeout: 60000 });

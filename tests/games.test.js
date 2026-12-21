@@ -1,6 +1,7 @@
-import { test, assertEqual, assertDeepEqual } from './harness.js';
-import { parseChessComArchive, parseLichessNdjson, formatChessComTimeControl } from '../js/games.js';
-import { parsePgn } from '../js/chess.js';
+import { test, assert, assertEqual, assertDeepEqual, assertRejects } from './harness.js';
+import { parseChessComArchive, parseLichessNdjson, formatChessComTimeControl, fetchRecentGames } from '../js/chess/games.js';
+import { parsePgn } from '../js/chess/pgn.js';
+import { resultFor, sideOf } from '../js/ui/gamesView.js';
 
 const PGN_A = '[Event "Live Chess"]\n[White "alpha"]\n[Black "beta"]\n[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0';
 const PGN_B = '[Event "Live Chess"]\n[White "beta"]\n[Black "alpha"]\n[Result "1/2-1/2"]\n\n1. d4 d5 1/2-1/2';
@@ -65,4 +66,49 @@ test('Lichess NDJSON parsing', () => {
     date: '2023-11-14', timeControl: '3+2', url: 'https://lichess.org/abcd1234',
   });
   assertDeepEqual(parseLichessNdjson(''), []);
+});
+
+/** Run fn with window.fetch answering from `routes` ({url-prefix: Response | Error}); records requested URLs. */
+async function withFetch(routes, fn) {
+  const real = window.fetch, seen = [];
+  window.fetch = async (url) => {
+    seen.push(String(url));
+    const key = Object.keys(routes).find((k) => String(url).startsWith(k));
+    const r = routes[key];
+    if (!r) throw new TypeError('network down');
+    if (r instanceof Error) throw r;
+    return r.clone();
+  };
+  try { return await fn(seen); } finally { window.fetch = real; }
+}
+const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status });
+const ARCHIVES = 'https://api.chess.com/pub/player/alpha/games/archives';
+
+test('fetchRecentGames: Chess.com archives, newest month first, foreign links ignored', async () => {
+  await withFetch({
+    [ARCHIVES]: json({ archives: ['https://evil.example/x', 'https://api.chess.com/pub/player/alpha/games/2023/11'] }),
+    'https://api.chess.com/pub/player/alpha/games/2023/11': json(CHESSCOM),
+  }, async (seen) => {
+    const games = await fetchRecentGames('chesscom', 'Alpha');
+    assertEqual(games.length, 2);
+    assert(!seen.some((u) => u.startsWith('https://evil.example')), 'foreign archive link not fetched');
+  });
+});
+
+test('fetchRecentGames: 404, 429 and offline give readable errors', async () => {
+  await withFetch({ [ARCHIVES]: json({}, 404) }, () => assertRejects(fetchRecentGames('chesscom', 'alpha'), /User not found/));
+  await withFetch({ 'https://lichess.org/': new Response('', { status: 429 }) },
+    () => assertRejects(fetchRecentGames('lichess', 'alpha'), /rate-limiting/));
+  await withFetch({}, () => assertRejects(fetchRecentGames('lichess', 'alpha'), /Could not reach Lichess/));
+});
+
+test('games list: result and side for the loaded user', () => {
+  const g = { white: 'Alpha', black: 'beta', result: '0-1' };
+  assertEqual(resultFor(g, 'alpha'), 'loss');
+  assertEqual(resultFor(g, 'BETA'), 'win');
+  assertEqual(resultFor({ ...g, result: '1/2-1/2' }, 'x'), 'draw');
+  assertEqual(resultFor(g, 'someone'), '');
+  assertEqual(sideOf(g, 'beta'), 'black');
+  assertEqual(sideOf(g, 'alpha'), 'white');
+  assertEqual(sideOf(g, 'someone'), null);
 });

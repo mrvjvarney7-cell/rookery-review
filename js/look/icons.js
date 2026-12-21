@@ -12,9 +12,6 @@ export const CLASS_LABELS = {
   miss: 'Miss', blunder: 'Blunder', forced: 'Forced',
 };
 
-export const CLASS_ORDER = ['brilliant', 'great', 'best', 'excellent', 'good', 'book',
-  'inaccuracy', 'mistake', 'miss', 'blunder'];
-
 function star(cx, cy, ro, ri) {
   const pts = [];
   for (let i = 0; i < 10; i++) {

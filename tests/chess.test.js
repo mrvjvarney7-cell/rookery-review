@@ -1,5 +1,5 @@
 import { test, assert, assertEqual, assertDeepEqual, assertThrows } from './harness.js';
-import { Board, STARTPOS, parsePgn, sanLine, isFen } from '../js/chess.js';
+import { Board, STARTPOS, gamePhase, squareName, parseSquare } from '../js/chess/chess.js';
 
 const KIWIPETE = 'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1';
 const POS3 = '8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1';
@@ -40,8 +40,7 @@ test('FEN round trip and accessors', () => {
   assertEqual(b.positionKey(), 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -');
   assertThrows(() => new Board('8/8/8/8/8/8/8/8 w - - 0 1'), /king/i);
   assertThrows(() => new Board('nonsense'), /FEN/);
-  assert(isFen(KIWIPETE));
-  assert(!isFen('1. e4 e5'));
+  assertEqual(squareName(parseSquare('g7')), 'g7');
 });
 
 test('move / undo / legalMoves objects', () => {
@@ -60,6 +59,9 @@ test('move / undo / legalMoves objects', () => {
   const nf3 = lm.find((x) => x.uci === 'g1f3');
   assertEqual(nf3.san, 'Nf3');
   assertEqual(nf3.piece, 'N');
+  const fast = b.legalMoves({ san: false });
+  assertEqual(fast.length, 20);
+  assertEqual(fast[0].san, null, 'san: false skips SAN');
 });
 
 test('en passant: legal, pinned, resolves check', () => {
@@ -69,7 +71,7 @@ test('en passant: legal, pinned, resolves check', () => {
   b = new Board('8/8/8/KPp5/8/8/8/7k w - c6 0 1');
   assert(ucis(b).includes('b5c6'));
   const m = b.move('bxc6');
-  assertEqual(m.captured, 'p');
+  assertEqual(m.captured, 'P');
   assertEqual(b.pieceAt('c5'), null);
   assertEqual(b.pieceAt('c6'), 'wP');
   b = new Board('8/7k/8/8/4p3/8/5P2/1B2K3 w - - 0 1');
@@ -151,76 +153,12 @@ test('attackers', () => {
   assertDeepEqual(b.attackers('e4', 'b'), ['d5']);
 });
 
-test('sanLine stops at the first illegal move', () => {
-  assertDeepEqual(sanLine(STARTPOS, ['e2e4', 'e7e5', 'g1f3']), ['e4', 'e5', 'Nf3']);
-  assertDeepEqual(sanLine(STARTPOS, ['e2e4', 'e2e4', 'g1f3']), ['e4']);
-  assertDeepEqual(sanLine('bad fen', ['e2e4']), []);
-});
-
-const FANCY_PGN = `[Event "Casual \\"game\\""]
-[Site "?"]
-[White "Alice"]
-[Black "Bob"]
-[Result "1-0"]
-
-1. e4 {King's pawn,
-a multi-line comment} e5 $1 2. Nf3 (2. Bc4 Nf6 (2... Bc5 3. Qh5) 3. d3) 2... Nc6!? ; rest of line ignored 3. Bxx
-3. Bb5 a6 4.Ba4 Nf6 5. 0-0 Be7?! 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 1-0
-
-[Event "Second game"]
-1. d4 d5 *`;
-
-test('parsePgn: headers, comments, variations, NAGs, move numbers, castling', () => {
-  const g = parsePgn(FANCY_PGN);
-  assertEqual(g.headers.Event, 'Casual "game"');
-  assertEqual(g.headers.White, 'Alice');
-  assertEqual(g.result, '1-0');
-  assertEqual(g.startFen, STARTPOS);
-  assertDeepEqual(g.moves.map((m) => m.san), ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O',
-    'Be7', 'Re1', 'b5', 'Bb3', 'd6', 'c3', 'O-O', 'h3', 'Nb8', 'd4', 'Nbd7']);
-  const m9 = g.moves[8];
-  assertDeepEqual({ ply: m9.ply, uci: m9.uci, color: m9.color, from: m9.from, to: m9.to },
-    { ply: 9, uci: 'e1g1', color: 'w', from: 'e1', to: 'g1' });
-  assertEqual(g.moves[0].fenBefore, STARTPOS);
-  assertEqual(g.moves[1].fenBefore, g.moves[0].fenAfter);
-  assertEqual(g.moves[0].fenAfter, 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1');
-});
-
-test('parsePgn: bare move text, glued numbers, suffixes, result token', () => {
-  const g = parsePgn('1.e4 e5 2.Qh5?! Nc6 3.Bc4 Nf6?? 4.Qxf7# 1-0');
-  assertEqual(g.moves.length, 7);
-  assertEqual(g.moves[6].san, 'Qxf7#');
-  assertEqual(g.result, '1-0');
-  assertDeepEqual(g.headers, {});
-  assertEqual(parsePgn('1. e4 e5').result, '*');
-});
-
-test('parsePgn: FEN / SetUp start, black to move, en passant, promotion', () => {
-  const pgn = `[SetUp "1"]
-[FEN "4k3/1P6/8/8/3p4/8/4P3/4K3 w - - 0 40"]
-
-40. e4 dxe3 41. b8=Q+ Kd7 42. Qb5+ *`;
-  const g = parsePgn(pgn);
-  assertEqual(g.startFen, '4k3/1P6/8/8/3p4/8/4P3/4K3 w - - 0 40');
-  assertDeepEqual(g.moves.map((m) => m.uci), ['e2e4', 'd4e3', 'b7b8q', 'e8d7', 'b8b5']);
-  assertEqual(g.moves[1].san, 'dxe3');
-  assertEqual(g.moves[2].san, 'b8=Q+');
-  assertEqual(g.moves[1].color, 'b');
-  const g2 = parsePgn('[FEN "4k3/8/8/8/8/8/8/R3K3 b Q - 3 20"]\n\n20... Kd7 21. O-O-O+ *');
-  assertEqual(g2.moves[0].color, 'b');
-  assertEqual(g2.moves[1].uci, 'e1c1');
-  assertEqual(g2.moves[1].san, 'O-O-O+');
-});
-
-test('parsePgn: bare FEN', () => {
-  const g = parsePgn('  r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1  ');
-  assertEqual(g.moves.length, 0);
-  assertEqual(g.startFen, 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
-});
-
-test('parsePgn: errors name the bad move and ply', () => {
-  assertThrows(() => parsePgn('1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf3'), /Illegal move 'Nf3' at ply 6/);
-  assertThrows(() => parsePgn('1. e4 Ke2'), /'Ke2' at ply 2/);
-  assertThrows(() => parsePgn(''), /empty/);
-  assertThrows(() => parsePgn('1. f3 e5 2. g4 Qh4# 3. a3'), /ply 5/);
+test('material balance and game phase', () => {
+  assertEqual(new Board().material('w'), 0);
+  const b = new Board('4k3/8/8/8/8/8/PPP5/R3K3 w - - 0 30');   // White: rook and three pawns
+  assertEqual(b.material('w'), 8);
+  assertEqual(b.material('b'), -8);
+  assertEqual(gamePhase(STARTPOS, 1), 'opening');
+  assertEqual(gamePhase(STARTPOS, 30), 'middlegame');
+  assertEqual(gamePhase('4k3/8/8/8/8/8/PPP5/R3K3 w - - 0 30'), 'endgame');
 });

@@ -1,14 +1,17 @@
 // reactions.js - Rookie's animated reactions to brilliant, great, mistaken and blundered moves.
 // The board's part (square effects, jolt) lives in BoardView.react(); this drives Rookie.
+// Every function takes the move class first: react(cls, ...), reactRookie(cls, el).
+// Switched on and off in the Themes menu (the 'reactions' setting).
 
 import { icon, CLASS_COLORS } from './icons.js';
 import { playSound } from './sounds.js';
-import { reactionsOn } from './themes.js';
+import { getSetting } from './settings.js';
+import { REACT_CLASSES } from '../review/classes.js';
 
-export const REACT_CLASSES = new Set(['brilliant', 'great', 'mistake', 'blunder']);
+export function reactionsOn() { return getSetting('reactions') !== 'off'; }
 
 /** Animate Rookie (the .coach-id element) for a move class. */
-export function reactRookie(el, cls) {
+export function reactRookie(cls, el) {
   if (!el || !REACT_CLASSES.has(cls) || !reactionsOn()) return;
   for (const c of [...el.classList]) if (c.startsWith('react')) el.classList.remove(c);
   el.querySelectorAll('.rk-fx').forEach((n) => n.remove());
@@ -31,12 +34,11 @@ export function reactRookie(el, cls) {
   }, 1800);
 }
 
-/** Full reaction: Rookie, the board square and a sound. */
+/** Full reaction: Rookie, the board square and a sound. With "reduce motion" on, CSS keeps
+ *  only the gentle parts (no shaking, hopping or jolt). */
 export function react(cls, { rookieEl, board, square, sound = true } = {}) {
-  if (!REACT_CLASSES.has(cls) || !reactionsOn()) return false;
-  // With "reduce motion" on, CSS keeps only the gentle parts (no shaking, hopping or jolt).
-  reactRookie(rookieEl, cls);
+  if (!REACT_CLASSES.has(cls) || !reactionsOn()) return;
+  reactRookie(cls, rookieEl);
   if (board && square) board.react(cls, square, CLASS_COLORS[cls]);
   if (sound) setTimeout(() => playSound(cls), 140);
-  return true;
 }

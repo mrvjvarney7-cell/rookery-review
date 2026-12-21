@@ -1,11 +1,11 @@
 // pieces.js - piece sets (SVG files in pieces/<set>/<code>.svg), chosen under Themes.
 //
-//   pieceUrl('wN')        -> 'pieces/cburnett/wN.svg' for the current set
-//   pieceUrl('wN', set)   -> that set's file
-//   setPieceSet('merida')
+//   pieceUrl('wN', 'merida')  -> 'pieces/merida/wN.svg'   (unknown sets fall back to the default)
+//   preloadSet('merida')      warms the browser cache
 //
 // The sets are open-licensed artwork from the Lichess project (github.com/lichess-org/lila,
-// public/piece). Authors and licences are listed here and on credits.html.
+// public/piece). PIECE_SETS is the source of truth for authors and licences; credits.html
+// must list every set (checked by tests/pieces.test.js).
 
 export const PIECE_SETS = {
   // Traditional
@@ -34,18 +34,15 @@ export const PIECE_SETS = {
 };
 
 export const DEFAULT_SET = 'cburnett';
-let SET = DEFAULT_SET;
 
-export function setPieceSet(key) { SET = PIECE_SETS[key] ? key : DEFAULT_SET; }
-export function currentPieceSet() { return SET; }
+const PIECE_CODES = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
 
-export function pieceUrl(code, set = SET) {
+/** URL of a piece image ('wN') in a set. */
+export function pieceUrl(code, set = DEFAULT_SET) {
   return `pieces/${PIECE_SETS[set] ? set : DEFAULT_SET}/${code[0]}${code[1].toUpperCase()}.svg`;
 }
 
-export const PIECE_CODES = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
-
-// Warm the browser cache for a set so its pieces don't pop in one by one.
-export function preloadSet(set = SET) {
+/** Warm the browser cache for a set so its pieces don't pop in one by one. */
+export function preloadSet(set) {
   for (const c of PIECE_CODES) { const i = new Image(); i.src = pieceUrl(c, set); }
 }

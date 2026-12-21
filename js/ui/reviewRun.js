@@ -1,0 +1,214 @@
+// reviewRun.js - the start screen and the review itself: previewing the pasted PGN, running
+// Stockfish over every position, classifying the moves, cancelling and starting again.
+
+import { STARTPOS } from '../chess/chess.js';
+import { parsePgn } from '../chess/pgn.js';
+import { runReview } from '../engine/engine.js';
+import { reviewGame } from '../review/analysis.js';
+import { bookReady } from '../review/openings.js';
+import { winPct } from '../engine/score.js';
+import { GRAPH_CLASSES } from '../review/classes.js';
+import { S, stage, engines } from './state.js';
+import { initialGameState } from './position.js';
+import { render, setTab } from './nav.js';
+import { stopLive, setEngineStatus, loadingText } from './live.js';
+import { clearRetry } from './retry.js';
+import { renderPlayers, renderEvalBar } from './boardPanel.js';
+import { renderNavState, buildMoveList } from './moveList.js';
+import { renderSummary } from './summaryView.js';
+import { sideOf, markPicked } from './gamesView.js';
+import { $, toast, errMsg } from './dom.js';
+
+export const SAMPLE_PGN = `[Event "Casual game"]
+[Site "Paris, Opera House"]
+[Date "1858.11.02"]
+[White "Paul Morphy"]
+[Black "Duke Karl / Count Isouard"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7
+8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7
+14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
+
+export const chosenFlavor = () => ($('engineSelect').value === 'full' ? 'full' : 'lite');
+
+function showView(v) {
+  $('startView').hidden = v !== 'start';
+  $('runView').hidden = v !== 'run';
+  $('startFoot').hidden = v !== 'start';
+  $('navFoot').hidden = v !== 'run';
+  $('btnNew').hidden = v !== 'run';
+  if (v !== 'run') $('panelBody').classList.remove('moves-mode');
+  $('panelBody').scrollTop = 0;
+}
+
+function setRunning(on) {
+  S.running = on;
+  $('startBtn').disabled = on;
+  $('progressBox').hidden = !on;
+  $('tabs').hidden = on;
+  if (on) { $('paneSummary').hidden = true; $('paneMoves').hidden = true; $('paneExplain').hidden = true; $('panelBody').classList.remove('moves-mode'); }
+  $('cancelBtn').disabled = !on;
+  document.body.classList.toggle('running', on);
+}
+
+function updateProgress(done, total, label) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  $('progressFill').style.width = `${pct}%`;
+  $('progressPct').textContent = `${pct}%`;
+  if (label) { $('progressText').textContent = label; return; }
+  const n = total - 1;
+  $('progressText').textContent = n <= 0 ? 'Analysing position…' : `Analysing move ${Math.min(Math.max(done, 1), n)} of ${n}`;
+}
+
+function showLoadProgress(d) {
+  const label = loadingText(d);
+  setEngineStatus('loading', label);
+  $('progressText').textContent = label;
+}
+
+const graphValues = () => S.review?.graph ?? S.evals.map((s) => (s ? winPct(s) : null));
+
+/** Forget the game: back to an empty per-game state, with no live search or retry. */
+function clearGame() {
+  stopLive();
+  clearRetry();
+  Object.assign(S, initialGameState(), { live: null });
+}
+
+/** Read the PGN box and run the review. */
+export async function startReview() {
+  if (S.running) return;
+  const text = $('pgnInput').value.trim();
+  if (!text) { toast('Paste a PGN first, or load the sample game.', 'info'); $('pgnInput').focus(); return; }
+  let game;
+  try { game = parsePgn(text); } catch (e) { toast(`Couldn't read that PGN: ${errMsg(e)}`); return; }
+  const depth = parseInt($('depthSelect').value, 10) || 14;
+
+  clearGame();
+  engines.useFlavor(chosenFlavor());
+  S.game = game;
+  S.evals = new Array(game.moves.length + 1).fill(null);
+  const side = S.loadedUser && sideOf({ white: game.headers.White, black: game.headers.Black }, S.loadedUser);
+  if (side) { S.orientation = side; stage.board.setOrientation(side); }
+
+  const ctrl = new AbortController();
+  S.reviewCtrl = ctrl;
+  setRunning(true);
+  showView('run');
+  buildMoveList();
+  stage.graph.setMarkers([]);
+  stage.graph.setData(graphValues());
+  updateProgress(0, S.evals.length, loadingText(null));
+  $('progressSub').textContent = engines.flavor === 'full'
+    ? 'Full strength: the first load downloads ~99 MB.' : `${engines.label} runs right here in your browser.`;
+  render();
+
+  try {
+    const eng = await engines.get('review', (d) => { if (S.reviewCtrl === ctrl) showLoadProgress(d); });
+    if (S.reviewCtrl !== ctrl) return;
+    setEngineStatus('busy', 'Reviewing game');
+    updateProgress(0, S.evals.length);
+    $('progressSub').textContent = `Depth ${depth} · ${engines.label}`;
+    const evals = await runReview(eng, game, {
+      depth,
+      signal: ctrl.signal,
+      onProgress: (ev) => {
+        if (S.reviewCtrl !== ctrl) return;
+        S.evals[ev.index] = ev.score;
+        updateProgress(ev.done, ev.total);
+        stage.graph.setData(graphValues());
+        if (ev.index === S.ply) renderEvalBar();
+      },
+    });
+    if (S.reviewCtrl !== ctrl) return;
+    $('progressText').textContent = 'Classifying moves…';
+    await bookReady;
+    if (S.reviewCtrl !== ctrl) return;
+    S.review = reviewGame(game, evals);
+    S.reviewCtrl = null;
+    finishReview();
+    setEngineStatus('ready', `${engines.label} ready`);
+  } catch (e) {
+    if (S.reviewCtrl !== ctrl) return;
+    S.reviewCtrl = null;
+    setRunning(false);
+    if (e.name === 'AbortError') return;
+    console.error(e);
+    setEngineStatus('error', 'Engine error');
+    toast(`Review failed: ${errMsg(e)}`);
+    resetToStart();
+  }
+}
+
+function finishReview() {
+  setRunning(false);
+  stage.graph.setData(graphValues());
+  stage.graph.setMarkers(S.review.moves
+    .map((m, i) => ({ index: i + 1, cls: m.classification }))
+    .filter((m) => GRAPH_CLASSES.has(m.cls)));
+  renderSummary();
+  buildMoveList();
+  setTab('summary');
+  render();
+}
+
+/** Stop a running review (if any) and go back to the start screen. */
+export function resetToStart() {
+  if (S.reviewCtrl) { S.reviewCtrl.abort(); S.reviewCtrl = null; setRunning(false); }
+  clearGame();
+  showView('start');
+  stage.graph.setData([]);
+  stage.graph.setMarkers([]);
+  stage.graph.setCursor(null);
+  previewInput();
+}
+
+export function cancelReview() {
+  if (!S.reviewCtrl) return;
+  resetToStart();
+  setEngineStatus('idle', 'Review cancelled');
+  toast('Review cancelled.', 'info');
+}
+
+/** Before a review: show the pasted game's start position and players. */
+export function previewInput() {
+  if (S.game) return;
+  const text = $('pgnInput').value.trim();
+  S.preview = null;
+  if (text) {
+    try { S.preview = parsePgn(text); } catch { /* incomplete while typing */ }
+  }
+  const { board } = stage;
+  board.setPosition(S.preview?.startFen ?? STARTPOS, {});
+  board.setLegal(null);
+  board.setArrows([]);
+  renderPlayers();
+  renderEvalBar();
+  renderNavState();
+}
+
+/** A game picked from the recent-games list: into the PGN box, board turned to the user. */
+export function pickGame(i) {
+  const g = S.games[i];
+  if (!g) return;
+  $('pgnInput').value = g.pgn;
+  markPicked(i);
+  S.orientation = sideOf(g, S.loadedUser) ?? 'white';
+  stage.board.setOrientation(S.orientation);
+  previewInput();
+}
+
+export function loadSample() {
+  $('pgnInput').value = SAMPLE_PGN;
+  S.loadedUser = null;
+  markPicked(-1);
+  previewInput();
+}
+
+/** Start screen first, with the pasted game (if any) on the board. */
+export function showStart() {
+  showView('start');
+  setTab('summary');
+  previewInput();
+}

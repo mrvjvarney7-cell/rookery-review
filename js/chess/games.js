@@ -3,39 +3,45 @@
 //   const games = await fetchRecentGames('chesscom' | 'lichess', 'username');
 //   // → [{pgn, white, black, whiteElo, blackElo, result, date, timeControl, url}] newest first
 //
-// The parse* functions are pure (no network) so they can be unit-tested with canned JSON.
+// The parse* functions are pure (no network) so they can be unit-tested with canned JSON;
+// the fetch path is tested with a stubbed fetch.
+
+import { pgnHeaders } from './pgn.js';
 
 const MAX_GAMES = 30;
-
-function pgnHeader(pgn, tag) {
-  const m = new RegExp(`\\[${tag}\\s+"([^"]*)"\\]`).exec(pgn || '');
-  return m ? m[1] : null;
-}
+const CHESSCOM_API = 'https://api.chess.com/pub/';
 
 function isoDate(ms) {
   if (!Number.isFinite(ms)) return '';
   return new Date(ms).toISOString().slice(0, 10);
 }
 
+/** "10+5" from a base time in seconds and an increment: under a minute as "30s+0". */
+function clockText(baseSecs, inc) {
+  const mins = baseSecs % 60 === 0 ? String(baseSecs / 60) : (baseSecs / 60).toFixed(1).replace(/\.0$/, '');
+  return `${baseSecs < 60 ? `${baseSecs}s` : mins}+${inc || 0}`;
+}
+
+const daysText = (days) => `${days} day${days > 1 ? 's' : ''}/move`;
+
 /** Chess.com time_control "600", "180+2", "1/86400" → "10+0" style text. */
 export function formatChessComTimeControl(tc) {
   if (!tc) return '';
   if (String(tc).includes('/')) {
     const secs = parseInt(String(tc).split('/')[1], 10);
-    return Number.isFinite(secs) ? `${Math.round(secs / 86400)} day${secs >= 172800 ? 's' : ''}/move` : String(tc);
+    return Number.isFinite(secs) ? daysText(Math.round(secs / 86400)) : String(tc);
   }
   const [base, inc] = String(tc).split('+');
   const b = parseInt(base, 10);
   if (!Number.isFinite(b)) return String(tc);
-  const mins = b % 60 === 0 ? String(b / 60) : (b / 60).toFixed(1).replace(/\.0$/, '');
-  return `${b < 60 ? `${b}s` : mins}+${parseInt(inc || '0', 10) || 0}`;
+  return clockText(b, parseInt(inc || '0', 10) || 0);
 }
 
 const CHESSCOM_DRAWS = new Set(['agreed', 'repetition', 'stalemate', 'insufficient',
   '50move', 'timevsinsufficient']);
 
-function chessComResult(g) {
-  const fromPgn = pgnHeader(g.pgn, 'Result');
+function chessComResult(g, h) {
+  const fromPgn = h.Result;
   if (fromPgn && fromPgn !== '*') return fromPgn;
   const w = g.white?.result, b = g.black?.result;
   if (w === 'win') return '1-0';
@@ -50,14 +56,15 @@ export function parseChessComArchive(json) {
   const games = Array.isArray(json?.games) ? json.games : [];
   return games
     .filter((g) => g && g.pgn && (!g.rules || g.rules === 'chess'))
-    .map((g) => ({
+    .map((g) => ({ g, h: pgnHeaders(g.pgn) }))
+    .map(({ g, h }) => ({
       pgn: g.pgn,
-      white: g.white?.username ?? pgnHeader(g.pgn, 'White') ?? '?',
-      black: g.black?.username ?? pgnHeader(g.pgn, 'Black') ?? '?',
+      white: g.white?.username ?? h.White ?? '?',
+      black: g.black?.username ?? h.Black ?? '?',
       whiteElo: g.white?.rating ?? null,
       blackElo: g.black?.rating ?? null,
-      result: chessComResult(g),
-      date: g.end_time ? isoDate(g.end_time * 1000) : (pgnHeader(g.pgn, 'Date') || '').replace(/\./g, '-'),
+      result: chessComResult(g, h),
+      date: g.end_time ? isoDate(g.end_time * 1000) : (h.Date || '').replace(/\./g, '-'),
       timeControl: formatChessComTimeControl(g.time_control),
       url: g.url || '',
       _t: g.end_time || 0,
@@ -74,7 +81,7 @@ function lichessPlayerName(p) {
 }
 
 function lichessResult(g) {
-  const fromPgn = pgnHeader(g.pgn, 'Result');
+  const fromPgn = pgnHeaders(g.pgn).Result;
   if (fromPgn && fromPgn !== '*') return fromPgn;
   if (g.winner === 'white') return '1-0';
   if (g.winner === 'black') return '0-1';
@@ -83,12 +90,8 @@ function lichessResult(g) {
 }
 
 function lichessTimeControl(g) {
-  if (g.clock && Number.isFinite(g.clock.initial)) {
-    const b = g.clock.initial;
-    const mins = b % 60 === 0 ? String(b / 60) : (b / 60).toFixed(1).replace(/\.0$/, '');
-    return `${b < 60 ? `${b}s` : mins}+${g.clock.increment || 0}`;
-  }
-  if (g.daysPerTurn) return `${g.daysPerTurn} day${g.daysPerTurn > 1 ? 's' : ''}/move`;
+  if (g.clock && Number.isFinite(g.clock.initial)) return clockText(g.clock.initial, g.clock.increment);
+  if (g.daysPerTurn) return daysText(g.daysPerTurn);
   return g.speed || '';
 }
 
@@ -119,16 +122,23 @@ export function parseLichessNdjson(text) {
   return out.sort((a, b) => b._t - a._t).map(({ _t, ...rest }) => rest);
 }
 
-async function getJson(url, what) {
+/** Fetch `url` from `what` (a site name for messages); returns the Response or throws an
+ *  Error whose message can be shown as it is. */
+async function fetchOk(url, what, accept) {
   let res;
   try {
-    res = await fetch(url, { headers: { Accept: 'application/json' } });
+    res = await fetch(url, { headers: { Accept: accept } });
   } catch {
     throw new Error(`Could not reach ${what}. Check your internet connection.`);
   }
   if (res.status === 404) throw new Error('User not found.');
   if (res.status === 429) throw new Error(`${what} is rate-limiting requests; try again in a minute.`);
   if (!res.ok) throw new Error(`${what} answered with an error (HTTP ${res.status}).`);
+  return res;
+}
+
+async function getJson(url, what) {
+  const res = await fetchOk(url, what, 'application/json');
   try { return await res.json(); } catch { throw new Error(`${what} sent an unreadable reply.`); }
 }
 
@@ -141,8 +151,10 @@ function cleanUser(user) {
 
 async function fetchChessCom(user) {
   const u = encodeURIComponent(user.toLowerCase());
-  const idx = await getJson(`https://api.chess.com/pub/player/${u}/games/archives`, 'Chess.com');
-  const archives = Array.isArray(idx?.archives) ? idx.archives : [];
+  const idx = await getJson(`${CHESSCOM_API}player/${u}/games/archives`, 'Chess.com');
+  // Only follow archive links that point back at the Chess.com API.
+  const archives = (Array.isArray(idx?.archives) ? idx.archives : [])
+    .filter((a) => typeof a === 'string' && a.startsWith(CHESSCOM_API));
   if (!archives.length) return [];
   let games = parseChessComArchive(await getJson(archives[archives.length - 1], 'Chess.com'));
   if (games.length < MAX_GAMES && archives.length > 1) {
@@ -153,18 +165,12 @@ async function fetchChessCom(user) {
 
 async function fetchLichess(user) {
   const url = `https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=${MAX_GAMES}&pgnInJson=true`;
-  let res;
-  try {
-    res = await fetch(url, { headers: { Accept: 'application/x-ndjson' } });
-  } catch {
-    throw new Error('Could not reach Lichess. Check your internet connection.');
-  }
-  if (res.status === 404) throw new Error('User not found.');
-  if (res.status === 429) throw new Error('Lichess is rate-limiting requests; try again in a minute.');
-  if (!res.ok) throw new Error(`Lichess answered with an error (HTTP ${res.status}).`);
+  const res = await fetchOk(url, 'Lichess', 'application/x-ndjson');
   return parseLichessNdjson(await res.text()).slice(0, MAX_GAMES);
 }
 
+/** Up to 30 recent games of `user` on 'chesscom' or 'lichess', newest first. Throws an Error
+ *  with a message for the user (bad name, not found, offline, rate limit). */
 export async function fetchRecentGames(site, user) {
   const u = cleanUser(user);
   if (site === 'chesscom') return fetchChessCom(u);
