@@ -7,7 +7,7 @@ import { uiIcon } from '../look/icons.js';
 import { S, stage } from './state.js';
 import { currentFen, isExploring, scoreAt, terminalAt, playerInfo } from './position.js';
 import { retryInProgress } from './retry.js';
-import { $, esc } from './dom.js';
+import { $, esc, toast } from './dom.js';
 
 const BEST_ARROW = { color: '#4fc98a', opacity: 0.8 };
 const HOVER_ARROW = { color: '#4f9fdc', opacity: 0.75 };
@@ -31,7 +31,32 @@ export function renderPlayers() {
   const top = S.orientation === 'white' ? 'b' : 'w';
   $('playerTop').innerHTML = bar(top);
   $('playerBottom').innerHTML = bar(top === 'w' ? 'b' : 'w')
+    + `<button type="button" class="board-flip" data-clear title="Clear the drawings" aria-label="Clear drawings">${uiIcon('close')}<span>Clear</span></button>`
+    + `<button type="button" class="board-flip" data-draw title="Draw arrows and highlight squares (D). The right mouse button does this any time." aria-label="Draw on the board">${uiIcon('pencil')}<span>Draw</span></button>`
     + `<button type="button" class="board-flip" data-flip title="Flip board (F)" aria-label="Flip board">${uiIcon('flip')}<span>Flip</span></button>`;
+  renderDrawButtons();
+}
+
+/** The Draw button pressed in draw mode, and Clear only when there is something to clear. */
+export function renderDrawButtons() {
+  const bar = $('playerBottom');
+  const draw = bar.querySelector('[data-draw]'), clear = bar.querySelector('[data-clear]');
+  if (!draw) return;
+  draw.setAttribute('aria-pressed', String(stage.board.drawing));
+  if (document.activeElement === clear && !stage.board.hasDrawings) draw.focus();
+  clear.hidden = !stage.board.hasDrawings;
+}
+
+let explained = false;
+
+export function toggleDrawing() {
+  const { board } = stage;
+  board.setDrawing(!board.drawing);
+  renderDrawButtons();
+  if (board.drawing && !explained) {
+    explained = true;
+    toast('Drag across the board to draw an arrow. Tap a square to highlight it. Press Draw again to go back to moving pieces.', 'info');
+  }
 }
 
 /** The best-move arrow (the engine's move in a side line, the better move after a game move)

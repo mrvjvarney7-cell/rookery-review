@@ -133,6 +133,7 @@ a { color: var(--accent-hi); }
   font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
 }
 .board-flip:hover { color: var(--text); filter: brightness(1.25); }
+.board-flip[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); }
 .board-flip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------------------------------------------------------------- eval bar */
@@ -220,6 +221,9 @@ a { color: var(--accent-hi); }
   will-change: transform;
 }
 .board.interactive { cursor: pointer; }
+.board.drawing { cursor: crosshair; }
+.board-paint { position: absolute; inset: 0; pointer-events: none; }
+.paint { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; opacity: .72; }
 .piece.dragging { z-index: 30; transform-origin: center; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .35)); }
 .piece.captured { opacity: 0; transition: opacity .15s ease !important; }
 
@@ -623,6 +627,8 @@ select option { background: #1d1a25; }
 @media (max-width: 420px) {
   :root { --evalbar-w: 18px; }
   .evalbar-text { font-size: 8.5px; }
+  .board-flip span { display: none; }
+  .board-flip { padding: 0 9px; }
   .nav-btn, .icon-btn { min-width: 34px; height: 40px; padding: 0 4px; }
 }
 

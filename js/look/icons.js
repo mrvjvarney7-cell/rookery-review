@@ -57,6 +57,7 @@ const UI = {
   arrow: '<path d="M5 19L18 6M10 6h8v8" />',
   lines: '<path d="M4 7h16M4 12h11M4 17h7" />',
   close: '<path d="M6 6l12 12M18 6L6 18" />',
+  pencil: '<path d="M4 20l1.2-4.6L16.4 4.2a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" />',
   back: '<path d="M10 6l-6 6 6 6M4 12h11a5 5 0 0 1 0 10h-2" />',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.4-6.5 8-6.5s7 2 8 6.5"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>',

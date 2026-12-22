@@ -86,7 +86,7 @@ function buildMenu(menu) {
       <button type="button" class="th-opt th-toggle" data-kind="reactions" data-key="on"><span class="th-name">Animated</span></button>
       <button type="button" class="th-opt th-toggle" data-kind="reactions" data-key="off"><span class="th-name">Off</span></button>
     </div>
-    <div class="th-sec">Letter shortcuts (F, M, E)</div><div class="th-grid th-grid-2">
+    <div class="th-sec">Letter shortcuts (D, F, M, E)</div><div class="th-grid th-grid-2">
       <button type="button" class="th-opt th-toggle" data-kind="shortcuts" data-key="on"><span class="th-name">On</span></button>
       <button type="button" class="th-opt th-toggle" data-kind="shortcuts" data-key="off"><span class="th-name">Off</span></button>
     </div>`;

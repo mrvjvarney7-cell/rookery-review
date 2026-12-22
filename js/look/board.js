@@ -1,6 +1,6 @@
 // board.js - interactive chess board component.
 //
-//   const board = new BoardView(el, { onMove(move, {dragged}) {}, pieceSet: 'cburnett' });
+//   const board = new BoardView(el, { onMove(move, {dragged}) {}, onDraw() {}, pieceSet: 'cburnett' });
 //   board.setPosition(fen, { lastMove: {from, to}, badge: {square, cls}, animate, check });
 //   board.setBadge({square, cls} | null);         // the shown move's class, on its own
 //   board.setArrows([{from, to, color, opacity}]);
@@ -8,6 +8,10 @@
 //   board.setOrientation('white' | 'black');
 //   board.setMarks(['c4', ...] | null);           // outline squares
 //   board.setPieceSet('merida');                  // redraws the pieces in that set
+//   board.setDrawing(true);                       // left button, touch and Enter draw, not move
+//   board.clearDrawings();  board.hasDrawings     // onDraw() is called whenever they change
+//   The right button always draws: drag for an arrow, click to highlight a square, again to
+//   remove it; Shift and Alt change the colour. A left click or a new position clears them.
 //   With the keyboard: Tab to the board, arrow keys choose a square, Enter or Space picks up
 //   and puts down a piece, Escape lets go. Squares are spoken through a live region.
 //   board.react(cls, square, color);              // brilliant/great/mistake/blunder effect
@@ -18,6 +22,9 @@ import { icon } from './icons.js';
 const FILES = 'abcdefgh';
 const PROMO_ORDER = ['q', 'n', 'r', 'b'];
 const PIECE_WORD = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+/** Colours of the user's own drawings: plain, with Shift, with Alt. */
+const INK = { plain: '#ff6470', shift: '#f5b93a', alt: '#22c7d6' };
+const inkFor = (e) => (e.shiftKey ? INK.shift : e.altKey ? INK.alt : INK.plain);
 const STEP = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 function parseFenBoard(fen) {
@@ -39,9 +46,10 @@ const sqFile = (sq) => FILES.indexOf(sq[0]);
 const sqRank = (sq) => parseInt(sq[1], 10) - 1;
 
 export class BoardView {
-  constructor(el, { onMove, pieceSet = DEFAULT_SET } = {}) {
+  constructor(el, { onMove, onDraw, pieceSet = DEFAULT_SET } = {}) {
     this.el = el;
     this.onMove = onMove || (() => {});
+    this.onDraw = onDraw || (() => {});
     this.pieceSet = pieceSet;
     this.orientation = 'white';
     this.fen = null;
@@ -55,10 +63,14 @@ export class BoardView {
     this.marks = null;
     this.drag = null;
     this.promo = null;
+    this.drawing = false;          // draw mode
+    this.drawings = [];            // {from, to, color}; from === to is a highlighted square
+    this.sketch = null;            // the one being drawn, with its pointerId
 
     el.classList.add('board');
     el.innerHTML = '';
     this.sqLayer = this._layer('board-squares');
+    this.paintLayer = this._layer('board-paint');
     this.pieceLayer = this._layer('board-pieces');
     this.hintLayer = this._layer('board-hints');
     this.arrowSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -75,13 +87,13 @@ export class BoardView {
     el.tabIndex = 0;
     el.setAttribute('role', 'application');
     el.setAttribute('aria-roledescription', 'chess board');
-    el.setAttribute('aria-label', 'Chess board. Arrow keys choose a square, Enter picks up or puts down a piece, Escape lets go.');
+    el.setAttribute('aria-label', 'Chess board. Arrow keys choose a square, Enter picks up or puts down a piece, Escape lets go. In draw mode Enter draws arrows and highlights instead.');
     this._buildSquares();
 
     el.addEventListener('pointerdown', (e) => this._down(e));
     el.addEventListener('pointermove', (e) => this._move(e));
     el.addEventListener('pointerup', (e) => this._up(e));
-    el.addEventListener('pointercancel', () => this._cancelDrag());
+    el.addEventListener('pointercancel', () => { this._cancelDrag(); this._setSketch(null); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     // Only keyboard focus takes the arrow keys: after a click they still step through the game.
     el.addEventListener('focus', () => { this.keys = el.matches(':focus-visible'); this._applySquareClasses(); if (this.keys) this._say(this._describe(this.keySq)); });
@@ -165,7 +177,7 @@ export class BoardView {
     this._buildSquares();
     for (const [sq, el] of this.pieces) { el.style.transition = 'none'; this._place(el, sq); }
     this._renderHints();
-    this._renderArrows();
+    this._renderDrawings();
     this._renderBadge();
     this._closePromo();
   }
@@ -179,6 +191,7 @@ export class BoardView {
   setPosition(fen, { lastMove = null, badge = null, animate = false, check = false } = {}) {
     this._cancelDrag();
     this._closePromo();
+    if (fen !== this.fen) { this.sketch = null; this.clearDrawings(); }
     this.fen = fen;
     this.selected = null;
     this.lastMove = lastMove;
@@ -217,6 +230,56 @@ export class BoardView {
 
   setArrows(arrows) {
     this.arrows = arrows || [];
+    this._renderArrows();
+  }
+
+  // ------------------------------------------------------------ the user's own drawings
+  get hasDrawings() { return this.drawings.length > 0; }
+
+  /** Draw mode: the left button, a finger and Enter draw instead of moving pieces. */
+  setDrawing(on) {
+    this.drawing = !!on;
+    this._cancelDrag();
+    this._setSketch(null);
+    this.selected = null;
+    this.el.classList.toggle('drawing', this.drawing);
+    this._applySquareClasses();
+    this._renderHints();
+  }
+
+  clearDrawings() {
+    if (!this.hasDrawings) return;
+    this.drawings = [];
+    this._renderDrawings();
+    this.onDraw();
+  }
+
+  /** Add a drawing; the same one again removes it, in another colour recolours it. */
+  _draw({ from, to, color }) {
+    const old = this.drawings.find((d) => d.from === from && d.to === to);
+    this.drawings = this.drawings.filter((d) => d !== old);
+    const added = old?.color !== color;
+    if (added) this.drawings.push({ from, to, color });
+    this._setSketch(null);
+    this.onDraw();
+    return added;
+  }
+
+  _setSketch(sketch) {
+    this.sketch = sketch;
+    this._renderDrawings();
+  }
+
+  _renderDrawings() {
+    this.paintLayer.innerHTML = '';
+    for (const { from, to, color } of this.sketch ? [...this.drawings, this.sketch] : this.drawings) {
+      if (from !== to) continue;
+      const d = document.createElement('div');
+      d.className = 'paint';
+      d.style.background = color;
+      this._place(d, from);
+      this.paintLayer.appendChild(d);
+    }
     this._renderArrows();
   }
 
@@ -281,7 +344,7 @@ export class BoardView {
   _renderArrows() {
     const svg = this.arrowSvg;
     let html = '';
-    for (const a of this.arrows) {
+    for (const a of [...this.arrows, ...this.drawings, this.sketch]) {
       if (!a || !a.from || !a.to || a.from === a.to) continue;
       html += this._arrowSvg(a);
     }
@@ -369,6 +432,7 @@ export class BoardView {
       return;
     }
     if (!this.keys) return;
+    const enter = e.key === 'Enter' || e.key === ' ';
     const step = STEP[e.key];
     if (step) {
       const [c, r] = this._colRow(this.keySq);
@@ -376,11 +440,28 @@ export class BoardView {
       const canGo = this.selected && this._movesFrom(this.selected).some((m) => m.to === this.keySq);
       this._say(this._describe(this.keySq) + (canGo ? ', can move here' : ''));
       this._applySquareClasses();
-    } else if (e.key === 'Enter' || e.key === ' ') this._pick(this.keySq);
+    } else if (enter && this.drawing) this._drawWithKeys(this.keySq, inkFor(e));
+    else if (enter) this._pick(this.keySq);
     else if (e.key === 'Escape' && this.selected) { this.selected = null; this._applySquareClasses(); this._renderHints(); this._say('Let go'); }
+    else if (e.key === 'Escape' && this.sketch) { this._setSketch(null); this._say('Arrow dropped'); }
+    else if (e.key === 'Escape' && this.hasDrawings) { this.clearDrawings(); this._say('Drawings cleared'); }
     else return;
     e.preventDefault();
     e.stopPropagation();
+  }
+
+  /** Enter in draw mode: once to start, then on the same square to highlight it or on another
+   *  for an arrow. */
+  _drawWithKeys(sq, color) {
+    if (!this.sketch) {
+      this._setSketch({ from: sq, to: sq, color });
+      this._say(`Drawing from ${sq}. Enter again highlights it; Enter on another square draws an arrow.`);
+      return;
+    }
+    const { from } = this.sketch;
+    const added = this._draw({ from, to: sq, color: this.sketch.color });
+    const what = from === sq ? `Highlight on ${sq}` : `Arrow from ${from} to ${sq}`;
+    this._say(`${what} ${added ? 'added' : 'removed'}`);
   }
 
   /** Enter on a square: move the picked-up piece there, or pick up the piece on it. */
@@ -403,11 +484,21 @@ export class BoardView {
 
   // ------------------------------------------------------------ interaction
   _down(e) {
-    if (e.button !== undefined && e.button !== 0) return;
     if (this.promo) return;
-    if (!this.legal) return;
     const sq = this._sqAtPoint(e.clientX, e.clientY);
     if (!sq) return;
+    // Ctrl + click is the right button on a Mac.
+    if (e.button === 2 || (e.button === 0 && (this.drawing || e.ctrlKey))) {
+      if (this.sketch?.pointerId !== undefined) return;          // a second finger
+      e.preventDefault();
+      this._cancelDrag();
+      this._setSketch({ from: sq, to: sq, color: inkFor(e), pointerId: e.pointerId });
+      try { this.el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      return;
+    }
+    if (e.button !== undefined && e.button !== 0) return;
+    this.clearDrawings();
+    if (!this.legal) return;
     e.preventDefault();
 
     if (this.selected && sq !== this.selected && this._movesFrom(this.selected).some((m) => m.to === sq)) {
@@ -431,6 +522,11 @@ export class BoardView {
   }
 
   _move(e) {
+    if (this.sketch && this.sketch.pointerId === e.pointerId) {
+      const to = this._sqAtPoint(e.clientX, e.clientY);          // null off the board: let go to cancel
+      if (to !== this.sketch.to) this._setSketch({ ...this.sketch, to });
+      return;
+    }
     const d = this.drag;
     if (!d || !d.el) return;
     if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 4) return;
@@ -453,6 +549,10 @@ export class BoardView {
   }
 
   _up(e) {
+    if (this.sketch && this.sketch.pointerId === e.pointerId) {
+      if (this.sketch.to) this._draw(this.sketch); else this._setSketch(null);
+      return;
+    }
     const d = this.drag;
     if (!d) return;
     this.drag = null;

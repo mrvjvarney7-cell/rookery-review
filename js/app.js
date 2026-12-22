@@ -26,13 +26,13 @@ import { loadGames } from './ui/gamesView.js';
 import { startRetry, onCoachClick } from './ui/retry.js';
 import { scheduleLive, stopLive } from './ui/live.js';
 import { bindExplainHover } from './ui/explainView.js';
-import { renderArrows, lineArrow } from './ui/boardPanel.js';
+import { renderArrows, lineArrow, renderDrawButtons, toggleDrawing } from './ui/boardPanel.js';
 import { renderNavState } from './ui/moveList.js';
 import { nextOfClass } from './ui/summaryView.js';
 import { $, keepLayoutInWindow } from './ui/dom.js';
 
 function createStage() {
-  stage.board = new BoardView($('board'), { onMove: (m, info) => playMove(m, info?.dragged) });
+  stage.board = new BoardView($('board'), { onMove: (m, info) => playMove(m, info?.dragged), onDraw: renderDrawButtons });
   stage.graph = new EvalGraph($('graphWrap'), {
     onSeek: (i) => { if (!S.running && S.game) goTo(i); },
     label: (i) => {
@@ -91,6 +91,8 @@ function bindReviewScreen() {
   $('btnLast').addEventListener('click', () => goTo(totalPlies(S)));
   $('btnFlip').addEventListener('click', flip);
   onClick('playerBottom', '[data-flip]', flip);
+  onClick('playerBottom', '[data-draw]', toggleDrawing);
+  onClick('playerBottom', '[data-clear]', () => stage.board.clearDrawings());
   $('btnBest').addEventListener('click', toggleBest);
   $('btnLines').addEventListener('click', toggleLines);
   onClick('tabs', '.tab', (t) => setTab(t.dataset.tab));
@@ -138,7 +140,7 @@ function bindSound() {
   draw();
 }
 
-/** Keyboard: F flip, M sound, E explain, arrows / Home / End move, space best-move arrow. */
+/** Keyboard: D draw, F flip, M sound, E explain, arrows / Home / End move, space best-move arrow. */
 function onKey(e) {
   const t = e.target;
   if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
@@ -147,6 +149,7 @@ function onKey(e) {
   const letters = getSetting('shortcuts') !== 'off';
   if (key.length === 1 && key !== ' ' && !letters) return;
   if (key === ' ' && t?.closest?.('button, a')) return;       // space presses the focused button
+  if (key === 'd') { toggleDrawing(); return; }
   if (key === 'f') { flip(); return; }
   if (key === 'm') { $('soundBtn').click(); return; }
   const reviewing = S.game && !$('runView').hidden;
