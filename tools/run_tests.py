@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run tests/tests.html in headless Chromium and exit non-zero if any test fails.
 
-Used by .github/workflows/tests.yml. Needs the engine (python get_engine.py) and
-Playwright (pip install playwright && playwright install chromium).
+Used by .github/workflows/tests.yml. Needs Playwright
+(pip install playwright && playwright install chromium).
 
     python tools/run_tests.py            # the normal suite
     python tools/run_tests.py --slow     # also the long engine test

@@ -1,5 +1,5 @@
 // retry.js - Rookie's retry challenge: go back to an error, find a better move, and have it
-// checked by Stockfish. The rules (judging, hints, which errors) are in rookie.js.
+// checked by Rookery2. The rules (judging, hints, which errors) are in rookie.js.
 //
 // S.retry = {ply, fen, color, cls, bestUci, bestSan, bestPvSan, playedUci, playedSan,
 //            winBefore, status: 'waiting'|'checking'|'solved'|'revealed', msg, tries,
@@ -150,7 +150,7 @@ export function retryBubble() {
   } else {
     head = `<span class="bh-title">Retry: find a better move for ${who}</span>`;
     body = R.msg ? esc(R.msg)
-      : `In the game ${who} played <b>${esc(R.playedSan)}</b> here, ${ERROR_NAME[R.cls]}. Play a better move on the board and I'll check it with Stockfish.`;
+      : `In the game ${who} played <b>${esc(R.playedSan)}</b> here, ${ERROR_NAME[R.cls]}. Play a better move on the board and I'll check it with Rookery2.`;
     if (R.status === 'checking') body = `<span class="spinner"></span> ${body}`;
     else acts = (R.hinted ? '' : button('hint', 'Hint')) + button('answer', 'Show answer') + button('stop', 'Stop');
   }

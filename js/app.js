@@ -18,7 +18,7 @@ import { icon, uiIcon, logoSvg, coachSvg, svgUrl } from './look/icons.js';
 import { S, stage } from './ui/state.js';
 import { totalPlies, scoreAt } from './ui/position.js';
 import { goTo, prev, next, backToGame, showLineMove, playMove, playLine, flip, toggleBest, setTab } from './ui/nav.js';
-import { startReview, cancelReview, resetToStart, previewInput, pickGame, loadSample, chosenFlavor, showStart } from './ui/reviewRun.js';
+import { startReview, cancelReview, resetToStart, previewInput, pickGame, loadSample, showStart } from './ui/reviewRun.js';
 import { loadGames } from './ui/gamesView.js';
 import { startRetry, onCoachClick } from './ui/retry.js';
 import { scheduleLive, stopLive } from './ui/live.js';
@@ -71,11 +71,6 @@ function bindStartScreen() {
   $('userForm').addEventListener('submit', loadGames);
   onClick('gamesList', '.game-item', (b) => pickGame(parseInt(b.dataset.i, 10)));
   $('gamesList').addEventListener('dblclick', (e) => { if (e.target.closest('.game-item')) startReview(); });
-  $('engineSelect').addEventListener('change', () => {
-    const d = $('depthSelect');
-    if (chosenFlavor() === 'full' && d.value === '14') d.value = '18';
-    if (chosenFlavor() === 'lite' && d.value === '18') d.value = '14';
-  });
 }
 
 function toggleLines() {

@@ -20,8 +20,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Fetch Stockfish 19 (checksum-verified)
-        run: python get_engine.py
       - name: Install Playwright's Chromium
         run: |
           pip install playwright==1.48.0

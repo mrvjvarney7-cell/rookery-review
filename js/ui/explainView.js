@@ -1,4 +1,4 @@
-// explainView.js - the Explain tab: explain.js's reasons for the shown position, Stockfish's
+// explainView.js - the Explain tab: explain.js's reasons for the shown position, Rookery2's
 // plan, and squares outlined on the board when a reason is pointed at.
 
 import { explainPosition } from '../rookie/explain.js';
@@ -10,7 +10,7 @@ import { currentFen, isExploring, scoreAt, terminalAt } from './position.js';
 import { retryInProgress } from './retry.js';
 import { $, esc, chip } from './dom.js';
 
-const NOTE = 'These are rules of thumb read off the board. The number itself comes from Stockfish searching ahead, so the main line can matter more than any single factor. Point at a reason to see its squares.';
+const NOTE = 'These are rules of thumb read off the board. The number itself comes from Rookery2 searching ahead, so the main line can matter more than any single factor. Point at a reason to see its squares.';
 
 const item = (r) => `<li class="ex-item" data-sq="${(r.squares || []).join(' ')}"><span class="ex-dot ${r.side}"></span><span>${esc(r.text)}</span></li>`;
 const list = (title, reasons) => (reasons.length ? `<h4 class="ex-h">${esc(title)}</h4><ul class="ex-list">${reasons.map(item).join('')}</ul>` : '');
@@ -30,12 +30,12 @@ function explanationHtml(fen, line) {
   if (ex.side) html += list(`Why ${SIDE[ex.side]} is better`, ex.pro) + list(`What ${SIDE[other(ex.side)]} has`, ex.con);
   else html += list('White\'s pluses', ex.pro) + list('Black\'s pluses', ex.con);
   html += list('What each side is playing for', ex.goals);
-  html += '<h4 class="ex-h">Stockfish\'s plan</h4>';
+  html += '<h4 class="ex-h">Rookery2\'s plan</h4>';
   if (ex.plan) {
     const moves = numberedLine(fen, ex.plan.san).map(({ num, san }) => (num ? `${num} ` : '') + esc(san)).join(' ');
     html += `<p class="ex-plan">${esc(ex.plan.text)}</p><div class="ex-line">${moves}</div>`;
   } else {
-    html += '<p class="ex-plan muted"><span class="spinner"></span>Stockfish is working out the main line…</p>';
+    html += '<p class="ex-plan muted"><span class="spinner"></span>Rookery2 is working out the main line…</p>';
   }
   if (ex.facts.length) html += `<ul class="ex-facts">${ex.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>`;
   return `${html}<p class="ex-note">${NOTE}</p>`;

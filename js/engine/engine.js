@@ -1,29 +1,42 @@
-// engine.js - Stockfish 19 (WebAssembly, stockfish.js) in a Web Worker, plus the review runner.
+// engine.js - Rookery2 (WebAssembly) in a Web Worker, plus the review runner.
 //
-//   const eng = new Engine('lite');            // 'lite' (~2 MB) | 'full' (~99 MB)
-//   await eng.init(onLoadProgress);            // every caller's callback hears the download
+//   const eng = new Engine();
+//   await eng.init();
 //   const lines = await eng.analyse(fen, {depth: 18, multipv: 3, onInfo, signal});
 //   const evals = await runReview(eng, game, {depth: 14, onProgress, signal});
 //
-// Scores leaving this module are White's point of view (score.js).
+// Scores leaving this module are White's point of view (score.js), in centipawns on the
+// scale the page expects (CP_SCALE).
 // Searches are queued: one search at a time per Engine.
-// Upgrading Stockfish: get_engine.py (version, files, hash), ENGINE_FILES and ENGINE_NAME.
+// Upgrading Rookery2: README.md, "The engine".
 
 import { Board } from '../chess/chess.js';
 import { sanLine } from '../chess/pgn.js';
 import { terminalScore } from './score.js';
 
 /** The engine's name as the page shows it. */
-export const ENGINE_NAME = 'Stockfish 19';
-export const flavorLabel = (flavor) => `${ENGINE_NAME}${flavor === 'full' ? '' : ' Lite'}`;
+export const ENGINE_NAME = 'Rookery2';
 
-const ENGINE_FILES = {
-  lite: '../../engine/stockfish-19-lite-single.js',
-  full: '../../engine/stockfish-19-single.js',
-};
-const HASH_MB = { lite: 64, full: 128 };
+const HASH_MB = 64;
+
+/** The win% curve, the move classes and the verdicts in words are tuned to Stockfish's
+ *  centipawns. Rookery2's run about a third larger for the same position (median over 240
+ *  positions at depth 14), so its scores are multiplied by this. */
+const CP_SCALE = 0.75;
 
 const abortError = () => new DOMException('The operation was aborted.', 'AbortError');
+
+let modulePromise = null;
+
+/** Download and compile the engine: once for all workers, again only if that failed. */
+function loadModule() {
+  modulePromise ??= (async () => {
+    const r = await fetch(new URL('./rookery2.wasm', import.meta.url));
+    if (!r.ok) throw new Error(`${ENGINE_NAME} could not be downloaded (HTTP ${r.status})`);
+    return WebAssembly.compile(await r.arrayBuffer());
+  })().catch((e) => { modulePromise = null; throw e; });
+  return modulePromise;
+}
 
 /** Parse a UCI "info" line. Returns null unless it carries a score and a pv.
  *  Score is side-to-move POV here. */
@@ -63,55 +76,57 @@ export function toWhitePov(score, stm) {
   return 'cp' in score ? { cp: -score.cp || 0 } : { mate: -score.mate || 0 };
 }
 
+const pageScale = (score) => ('cp' in score ? { cp: Math.round(score.cp * CP_SCALE) || 0 } : score);
+
 export class Engine {
-  constructor(flavor = 'lite') {
-    this.flavor = flavor === 'full' ? 'full' : 'lite';
-    this.url = new URL(ENGINE_FILES[this.flavor], import.meta.url);
+  constructor() {
     this._worker = null;
     this._handlers = new Set();
     this._chain = Promise.resolve();
     this._multipv = null;
     this._initPromise = null;
-    this._progress = new Set();
     this._dead = null;
     this.name = null;
   }
 
-  /** Start the worker (once). `onLoadProgress` gets the wasm download's progress objects;
-   *  callers that arrive while it is still loading are added to the listeners. */
-  init(onLoadProgress) {
-    if (onLoadProgress) this._progress.add(onLoadProgress);
-    if (!this._initPromise) {
-      this._initPromise = this._start();
-      this._initPromise.catch(() => {}).finally(() => this._progress.clear());
-    }
+  /** Start the worker (once). */
+  init() {
+    this._initPromise ??= this._start();
     return this._initPromise;
   }
 
   async _start() {
-    this._worker = new Worker(this.url);
-    this._worker.onmessage = (ev) => {
-      const d = ev.data;
-      if (typeof d !== 'string') {           // wasm download progress objects
-        if (d && typeof d === 'object') {
-          for (const cb of this._progress) { try { cb(d); } catch (e) { console.error(e); } }
-        }
-        return;
-      }
-      for (const line of d.split('\n')) {
-        if (!line) continue;
-        if (line.startsWith('id name ')) this.name = line.slice(8).trim();
-        for (const h of [...this._handlers]) h(line);
-      }
+    const module = await loadModule();
+    if (this._dead) throw this._dead;        // terminated while downloading
+    const worker = new Worker(new URL('./worker.js', import.meta.url));
+    this._worker = worker;
+    worker.onmessage = ({ data: line }) => {
+      if (this._worker !== worker) return;   // a last message from a replaced worker
+      if (line.startsWith('id name ')) this.name = line.slice(8).trim();
+      for (const h of [...this._handlers]) h(line);
     };
-    this._worker.onerror = (ev) => {
-      this._fail(new Error(`Stockfish stopped working (${ev.message || 'worker error'})`));
+    worker.onerror = (ev) => {
       ev.preventDefault?.();
+      if (this._worker !== worker) return;
+      this._fail(new Error(`${ENGINE_NAME} stopped working (${ev.message || 'worker error'})`));
     };
+    worker.postMessage(module);
     this._send('uci');
-    await this._waitFor((l) => l === 'uciok', 120000);
-    this._send(`setoption name Hash value ${HASH_MB[this.flavor]}`);
+    await this._waitFor((l) => l === 'uciok', 60000);
+    this._send(`setoption name Hash value ${HASH_MB}`);
     await this._ready();
+  }
+
+  /** Stop the running search. The worker is busy until its search ends, so it cannot be told
+   *  to stop: it is replaced by a new one (quick, the engine is already compiled), which
+   *  starts with an empty hash table. */
+  _restart() {
+    if (this._dead) return;
+    this._worker?.terminate();
+    this._worker = null;
+    this._multipv = null;
+    this._initPromise = this._start();
+    this._initPromise.catch((e) => this._fail(e));
   }
 
   /** True once the worker has crashed or been terminated: it will never answer again. */
@@ -140,7 +155,7 @@ export class Engine {
       };
       const done = () => { this._handlers.delete(h); if (timer) clearTimeout(timer); };
       this._handlers.add(h);
-      if (timeoutMs) timer = setTimeout(() => { done(); reject(new Error('Stockfish did not answer in time')); }, timeoutMs);
+      if (timeoutMs) timer = setTimeout(() => { done(); reject(new Error(`${ENGINE_NAME} did not answer in time`)); }, timeoutMs);
     });
   }
 
@@ -165,7 +180,7 @@ export class Engine {
   }
 
   /** Analyse fen. Resolves with [{multipv, depth, score, pv, pvSan}] sorted by multipv.
-   *  Aborting `signal` during the search sends "stop" and resolves with what is there;
+   *  Aborting `signal` during the search stops it and resolves with what is there;
    *  aborting before the search starts rejects with an AbortError.
    *  Positions without legal moves are not sent to the engine (resolves []). */
   analyse(fen, { depth = 18, multipv = 1, movetime, onInfo, signal } = {}) {
@@ -187,6 +202,7 @@ export class Engine {
     }
     this._send(`position fen ${fen}`);
     await this._ready();
+    if (signal?.aborted) throw abortError();
 
     const exact = new Map(), bounded = new Map();
     let nodes = 0, nps = 0, maxDepth = 0;
@@ -210,7 +226,7 @@ export class Engine {
         if (!info) return;
         if (info.nodes != null) nodes = info.nodes;
         if (info.nps != null) nps = info.nps;
-        const entry = { multipv: info.multipv, depth: info.depth || 0, score: toWhitePov(info.score, stm),
+        const entry = { multipv: info.multipv, depth: info.depth || 0, score: toWhitePov(pageScale(info.score), stm),
           pv: info.pv, pvSan: null };
         if (info.bound) { if (!exact.has(info.multipv)) bounded.set(info.multipv, entry); return; }
         exact.set(info.multipv, entry);
@@ -225,7 +241,7 @@ export class Engine {
         }
       };
       const cleanup = () => { this._handlers.delete(h); signal?.removeEventListener('abort', onAbort); };
-      const onAbort = () => { try { this._send('stop'); } catch { /* dead */ } };
+      const onAbort = () => { cleanup(); this._restart(); resolve(null); };
       this._handlers.add(h);
       signal?.addEventListener('abort', onAbort, { once: true });
     });
@@ -233,7 +249,6 @@ export class Engine {
     let go = `go depth ${Math.max(1, depth | 0)}`;
     if (movetime) go += ` movetime ${movetime | 0}`;
     this._send(go);
-    if (signal?.aborted) this._send('stop');
     await finished;
     const lines = merged();
     for (const l of lines) if (!l.pvSan) l.pvSan = sanLine(fen, l.pv);
@@ -282,7 +297,7 @@ export async function runReview(engine, game, { depth = 14, onProgress, signal }
     } else {
       const lines = await engine.analyse(fens[i], { depth, multipv: 2, movetime: 5000, signal });
       if (signal?.aborted) throw abortError();
-      if (!lines.length) throw new Error(`Stockfish returned no analysis for position ${i}`);
+      if (!lines.length) throw new Error(`${ENGINE_NAME} returned no analysis for position ${i}`);
       entry = { lines: lines.slice(0, 2) };
       score = lines[0].score;
     }

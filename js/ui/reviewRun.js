@@ -1,9 +1,9 @@
 // reviewRun.js - the start screen and the review itself: previewing the pasted PGN, running
-// Stockfish over every position, classifying the moves, cancelling and starting again.
+// Rookery2 over every position, classifying the moves, cancelling and starting again.
 
 import { STARTPOS } from '../chess/chess.js';
 import { parsePgn } from '../chess/pgn.js';
-import { runReview } from '../engine/engine.js';
+import { ENGINE_NAME, runReview } from '../engine/engine.js';
 import { reviewGame } from '../review/analysis.js';
 import { bookReady } from '../review/openings.js';
 import { winPct } from '../engine/score.js';
@@ -11,7 +11,7 @@ import { GRAPH_CLASSES } from '../review/classes.js';
 import { S, stage, engines } from './state.js';
 import { initialGameState } from './position.js';
 import { render, setTab } from './nav.js';
-import { stopLive, setEngineStatus, loadingText } from './live.js';
+import { stopLive, setEngineStatus, LOADING_TEXT } from './live.js';
 import { clearRetry } from './retry.js';
 import { renderPlayers, renderEvalBar } from './boardPanel.js';
 import { renderNavState, buildMoveList } from './moveList.js';
@@ -29,8 +29,6 @@ export const SAMPLE_PGN = `[Event "Casual game"]
 1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7
 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7
 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
-
-export const chosenFlavor = () => ($('engineSelect').value === 'full' ? 'full' : 'lite');
 
 function showView(v) {
   $('startView').hidden = v !== 'start';
@@ -61,12 +59,6 @@ function updateProgress(done, total, label) {
   $('progressText').textContent = n <= 0 ? 'Analysing position…' : `Analysing move ${Math.min(Math.max(done, 1), n)} of ${n}`;
 }
 
-function showLoadProgress(d) {
-  const label = loadingText(d);
-  setEngineStatus('loading', label);
-  $('progressText').textContent = label;
-}
-
 const graphValues = () => S.review?.graph ?? S.evals.map((s) => (s ? winPct(s) : null));
 
 /** Forget the game: back to an empty per-game state, with no live search or retry. */
@@ -83,10 +75,9 @@ export async function startReview() {
   if (!text) { toast('Paste a PGN first, or load the sample game.', 'info'); $('pgnInput').focus(); return; }
   let game;
   try { game = parsePgn(text); } catch (e) { toast(`Couldn't read that PGN: ${errMsg(e)}`); return; }
-  const depth = parseInt($('depthSelect').value, 10) || 14;
+  const depth = parseInt($('depthSelect').value, 10) || 18;
 
   clearGame();
-  engines.useFlavor(chosenFlavor());
   S.game = game;
   S.evals = new Array(game.moves.length + 1).fill(null);
   const side = S.loadedUser && sideOf({ white: game.headers.White, black: game.headers.Black }, S.loadedUser);
@@ -99,17 +90,17 @@ export async function startReview() {
   buildMoveList();
   stage.graph.setMarkers([]);
   stage.graph.setData(graphValues());
-  updateProgress(0, S.evals.length, loadingText(null));
-  $('progressSub').textContent = engines.flavor === 'full'
-    ? 'Full strength: the first load downloads ~99 MB.' : `${engines.label} runs right here in your browser.`;
+  updateProgress(0, S.evals.length, LOADING_TEXT);
+  setEngineStatus('loading', LOADING_TEXT);
+  $('progressSub').textContent = `${ENGINE_NAME} runs right here in your browser.`;
   render();
 
   try {
-    const eng = await engines.get('review', (d) => { if (S.reviewCtrl === ctrl) showLoadProgress(d); });
+    const eng = await engines.get('review');
     if (S.reviewCtrl !== ctrl) return;
     setEngineStatus('busy', 'Reviewing game');
     updateProgress(0, S.evals.length);
-    $('progressSub').textContent = `Depth ${depth} · ${engines.label}`;
+    $('progressSub').textContent = `Depth ${depth} · ${ENGINE_NAME}`;
     const evals = await runReview(eng, game, {
       depth,
       signal: ctrl.signal,
@@ -128,7 +119,7 @@ export async function startReview() {
     S.review = reviewGame(game, evals);
     S.reviewCtrl = null;
     finishReview();
-    setEngineStatus('ready', `${engines.label} ready`);
+    setEngineStatus('ready', `${ENGINE_NAME} ready`);
   } catch (e) {
     if (S.reviewCtrl !== ctrl) return;
     S.reviewCtrl = null;

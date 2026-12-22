@@ -2,7 +2,7 @@
 //
 // explainPosition(fen, line) looks at the position the way a coach would: material and
 // imbalances, pawn structure, king safety, piece activity, loose pieces, each side's main
-// goal, and what Stockfish's main line actually achieves (mainline.js). Rules of thumb only:
+// goal, and what Rookery2's main line actually achieves (mainline.js). Rules of thumb only:
 // the engine's number comes from search, so the main line is shown alongside. Pure functions,
 // no DOM.
 
@@ -550,10 +550,10 @@ function goalFor(P, M, endgame, reasons, c, better) {
 function summaryOf({ side, verdict, plan, pro, con, reasons, ptsDiff }) {
   const byWeight = (x, y) => y.w - x.w;
   let tags = pro.filter((r) => r.kind !== 'material' || ptsDiff < 1).slice(0, 2).map((r) => r.tag);
-  if (side && plan && plan.side === side && !plan.mate && Math.abs(plan.delta) >= 1) tags = [...tags.slice(0, 1), `what ${SIDE[side]} wins in Stockfish's main line`];
+  if (side && plan && plan.side === side && !plan.mate && Math.abs(plan.delta) >= 1) tags = [...tags.slice(0, 1), `what ${SIDE[side]} wins in Rookery2's main line`];
   let summary;
   if (side && !pro.length && !(plan && plan.mate)) {
-    summary = `None of the usual rules of thumb favour ${SIDE[side]} here, so the edge is concrete: it is in the moves. Follow Stockfish's plan below.`;
+    summary = `None of the usual rules of thumb favour ${SIDE[side]} here, so the edge is concrete: it is in the moves. Follow Rookery2's plan below.`;
   } else if (verdict.level === 4 && plan && plan.mate) {
     summary = `${SIDE[plan.side]} can force checkmate. Follow the main line below.`;
   } else if (!side) {

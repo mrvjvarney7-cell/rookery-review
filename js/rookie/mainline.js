@@ -1,4 +1,4 @@
-// mainline.js - what Stockfish's main line achieves, in words: material won, promotion, mate.
+// mainline.js - what Rookery2's main line achieves, in words: material won, promotion, mate.
 //
 //   describeLine(fen, {score, pv}) -> {san, delta, plies, text, side, mate} | null (no line)
 
@@ -62,13 +62,13 @@ export function describeLine(fen, line) {
     if (what.length) gains.push(`winning ${joinList(what)}`);
     if (promo && promo.side === A) gains.push(`${promoWord(promo, false)} the ${promo.file}-pawn`);
     res.side = A;
-    res.text = `In Stockfish's main line ${SIDE[A]} comes out ${points(Math.abs(delta))} ahead within ${plural(Math.ceil(san.length / 2), 'move')}`
+    res.text = `In Rookery2's main line ${SIDE[A]} comes out ${points(Math.abs(delta))} ahead within ${plural(Math.ceil(san.length / 2), 'move')}`
       + (gains.length ? `, ${joinList(gains)}` : '') + '.';
   } else if (promo) {
     res.side = promo.side;
-    res.text = `In Stockfish's main line ${SIDE[promo.side]} ${promoWord(promo, true)} the ${promo.file}-pawn.`;
+    res.text = `In Rookery2's main line ${SIDE[promo.side]} ${promoWord(promo, true)} the ${promo.file}-pawn.`;
   } else {
-    res.text = `Stockfish's main line doesn't win material in the next few moves, so the edge is long-term: it rests on the factors above.`;
+    res.text = `Rookery2's main line doesn't win material in the next few moves, so the edge is long-term: it rests on the factors above.`;
   }
   return res;
 }

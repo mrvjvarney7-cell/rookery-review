@@ -29,15 +29,15 @@ test('parseInfo: cp, mate, bounds, multipv, currmove and string lines', () => {
 let engine = null;
 async function getEngine() {
   if (!engine) {
-    engine = new Engine('lite');
+    engine = new Engine();
     await engine.init();
   }
   return engine;
 }
 
-test('lite engine initialises', async () => {
+test('the engine initialises', async () => {
   const e = await getEngine();
-  assert(/Stockfish/i.test(e.name || ''), `engine name: ${e.name}`);
+  assert(/Rookery/.test(e.name || ''), `engine name: ${e.name}`);
 }, { timeout: 60000 });
 
 test('analyse startpos depth 10: legal pv, cp score, onInfo throttled', async () => {
@@ -145,12 +145,20 @@ if (SLOW) test('runReview on a 30-move game (depth 12) streams every position', 
   console.log(`30-move review at depth 12: ${Math.round(performance.now() - t0)} ms`);
 }, { timeout: 180000 });
 
-test('full-strength engine files are served', async () => {
-  for (const f of ['stockfish-19-single.js', 'stockfish-19-single.wasm']) {
-    const r = await fetch(new URL(`../engine/${f}`, import.meta.url), { method: 'HEAD' });
-    assert(r.ok, `${f}: HTTP ${r.status}`);
+test('a search aborted for a new one: the new one gets only its own lines', async () => {
+  const e = await getEngine();
+  const queen = '4k3/8/8/8/8/8/8/Q3K3 w - - 0 1';
+  for (let i = 0; i < 5; i++) {
+    const ctl = new AbortController();
+    const first = e.analyse(STARTPOS, { depth: 60, multipv: 3, signal: ctl.signal });
+    const second = e.analyse(queen, { depth: 6 });
+    setTimeout(() => ctl.abort(), 50 + 20 * i);
+    await first.catch((err) => assertEqual(err.name, 'AbortError'));
+    const lines = await second;
+    assertEqual(lines.length, 1);
+    assert(new Board(queen).move(lines[0].pv[0]), `not a move of the new position: ${lines[0].pv[0]}`);
   }
-});
+}, { timeout: 30000 });
 
 test('terminate: the engine is dead and later searches reject as aborted', async () => {
   const e = await getEngine();
@@ -171,6 +179,6 @@ test('EnginePool replaces a worker that has died', async () => {
     const lines = await second.analyse(STARTPOS, { depth: 4 });
     assert(lines.length > 0, 'the new engine answers');
   } finally {
-    pool.useFlavor('full');   // drops (terminates) both workers
+    pool.close();
   }
 }, { timeout: 60000 });

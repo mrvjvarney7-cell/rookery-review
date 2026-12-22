@@ -7,7 +7,7 @@ const all = (ex) => [...ex.pro, ...ex.con];
 const find = (ex, re) => all(ex).find((r) => re.test(r.text));
 const ofKind = (ex, kind, side) => all(ex).filter((r) => r.kind === kind && r.side === side);
 
-// Rook + bishop + 3 pawns v two bishops + 5 pawns, Black to move (Stockfish: Black better).
+// Rook + bishop + 3 pawns v two bishops + 5 pawns, Black to move (Rookery2: Black better).
 const EXCHANGE = '8/5pkp/8/4bp2/p1p5/B2b3P/PP3K2/2R5 b - - 0 30';
 
 test('explain: exchange v two pawns, weak pawns, tied defenders', () => {
@@ -42,7 +42,7 @@ test('explain: main line that wins material', () => {
   assertEqual(plan.delta, 5);
   assert(/White comes out 5 points ahead/.test(plan.text) && /the rook on d2/.test(plan.text), plan.text);
   const ex = explainPosition(fen, { score: { cp: 800 }, pv: ['d1d2'] });
-  assert(/what (White|Black) wins in Stockfish's main line/.test(ex.summary), ex.summary);
+  assert(/what (White|Black) wins in Rookery2's main line/.test(ex.summary), ex.summary);
   assert(!all(ex).some((r) => /main line/.test(r.text)), 'plan not repeated in the lists');
 });
 

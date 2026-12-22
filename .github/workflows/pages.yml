@@ -23,16 +23,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      # The Stockfish 19 WebAssembly builds are ~100 MB, so they are not committed: they are
-      # fetched from the stockfish.js npm package at deploy time and checked against npm's
-      # published sha512 (get_engine.py).
-      - name: Fetch Stockfish 19 (stockfish.js) engines
-        run: python get_engine.py
-
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

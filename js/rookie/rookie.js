@@ -105,7 +105,7 @@ const GRADE_REACTION = { best: 'brilliant', excellent: 'great', weak: 'mistake',
  */
 export function judgeRetry({ uci, san, bestUci, bestSan, playedUci, color, winBefore, scoreAfter }) {
   const verdict = (solved, grade, text) => ({ solved, grade, text, reaction: GRADE_REACTION[grade] ?? null });
-  if (uci === bestUci) return verdict(true, 'best', `Yes! ${san} is the move Stockfish wanted.`);
+  if (uci === bestUci) return verdict(true, 'best', `Yes! ${san} is the move Rookery2 wanted.`);
   if (uci === playedUci) return verdict(false, 'same', 'That\'s the move from the game, the one we\'re trying to improve on. Try something else.');
   if (!scoreAfter) return verdict(false, 'unknown', `I couldn't check ${san}. Try again.`);
   const lossPct = Math.max(0, winBefore - povWin(winPct(scoreAfter), color));

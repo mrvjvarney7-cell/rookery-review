@@ -1,8 +1,7 @@
-// live.js - Stockfish's live lines for the shown position (Moves tab, side lines, Explain tab)
+// live.js - Rookery2's live lines for the shown position (Moves tab, side lines, Explain tab)
 // and the engine status in the header.
 
 import { S, engines } from './state.js';
-import { progressFraction } from '../engine/engines.js';
 import { ENGINE_NAME } from '../engine/engine.js';
 import { uiIcon } from '../look/icons.js';
 import { SIDE, numberedLine } from '../chess/words.js';
@@ -20,11 +19,8 @@ export function setEngineStatus(state, text) {
   $('engineStatusText').textContent = text;
 }
 
-/** Status text while the engine downloads: "Loading Stockfish 19… 40%". */
-export function loadingText(d) {
-  const f = progressFraction(d);
-  return f != null ? `Loading ${ENGINE_NAME}… ${Math.round(f * 100)}%` : `Loading ${ENGINE_NAME}…`;
-}
+/** Status text while the engine downloads and starts. */
+export const LOADING_TEXT = `Loading ${ENGINE_NAME}…`;
 
 function needLive() {
   if (!S.review || S.running || document.hidden || retryInProgress()) return false;
@@ -55,9 +51,10 @@ async function startLive(fen) {
   S.live = { fen, depth: 0, lines: [], nps: 0, done: false };
   renderEngineLines();
   try {
-    const eng = await engines.get('live', (d) => setEngineStatus('loading', loadingText(d)));
+    setEngineStatus('loading', LOADING_TEXT);
+    const eng = await engines.get('live');
     if (S.liveCtrl !== ctrl) return;
-    setEngineStatus('busy', `${engines.label} thinking`);
+    setEngineStatus('busy', `${ENGINE_NAME} thinking`);
     const onInfo = (info) => {
       if (S.liveCtrl !== ctrl) return;
       const merged = S.live.lines.slice();
@@ -69,7 +66,7 @@ async function startLive(fen) {
     if (S.liveCtrl !== ctrl) return;
     S.liveCtrl = null;
     S.live = { ...S.live, lines: final.length ? final : S.live.lines, depth: final[0]?.depth || S.live.depth, done: true };
-    setEngineStatus('ready', `${engines.label} ready`);
+    setEngineStatus('ready', `${ENGINE_NAME} ready`);
     onLiveUpdate();
   } catch (e) {
     // A search that was cancelled or replaced by a newer one is not an engine failure.
@@ -108,7 +105,7 @@ export function renderEngineLines() {
   if (retryInProgress()) { el.innerHTML = '<div class="eline muted">Engine lines are hidden while you look for the move.</div>'; return; }
   const fen = currentFen(S);
   const live = S.live?.fen === fen ? S.live : null;
-  const head = `<div class="el-head"><span class="el-title">${uiIcon('chip', 14)} ${engines.label}</span>`
+  const head = `<div class="el-head"><span class="el-title">${uiIcon('chip', 14)} ${ENGINE_NAME}</span>`
     + `<span class="el-depth">${live?.depth ? `depth ${live.depth}` : ''}${live?.nps ? ` · ${Math.round(live.nps / 1000)} kN/s` : ''}</span></div>`;
   el.innerHTML = head + linesBody(fen, live);
 }
