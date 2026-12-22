@@ -33,15 +33,18 @@ export const SAMPLE_PGN = `[Event "Casual game"]
 
 /** Show the 'start' or the 'run' (review and play) screen. */
 export function showView(v) {
+  const focused = document.activeElement;
   $('startView').hidden = v !== 'start';
   $('runView').hidden = v !== 'run';
   $('startFoot').hidden = v !== 'start';
   $('navFoot').hidden = v !== 'run';
   $('btnNew').hidden = v !== 'run';
   $('btnNew').textContent = S.play ? 'New game' : 'New review';
-  $('panelTitle').textContent = v === 'run' && S.play ? 'Play Through' : 'Game Review';
+  $('panelTitle').textContent = v !== 'run' ? 'Analyse a game' : S.play ? 'Play Through' : 'Your game';
   if (v !== 'run') $('panelBody').classList.remove('moves-mode');
   $('panelBody').scrollTop = 0;
+  // The button just pressed is gone from this screen: carry on from its title.
+  if (focused !== document.body && !focused?.checkVisibility()) $('panelTitle').focus({ preventScroll: true });
 }
 
 function setRunning(on) {
@@ -58,6 +61,7 @@ function updateProgress(done, total, label) {
   const pct = total ? Math.round((done / total) * 100) : 0;
   $('progressFill').style.width = `${pct}%`;
   $('progressPct').textContent = `${pct}%`;
+  $('progressBar').setAttribute('aria-valuenow', pct);
   if (label) { $('progressText').textContent = label; return; }
   const n = total - 1;
   $('progressText').textContent = n <= 0 ? 'Analysing position…' : `Analysing move ${Math.min(Math.max(done, 1), n)} of ${n}`;

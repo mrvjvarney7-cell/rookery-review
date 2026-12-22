@@ -59,5 +59,5 @@ GitHub Pages on every push to `main`. In the repository settings, set Pages > So
 
 Analysis by [Rookery2](https://lichess.org/@/Rookery2). The 21 piece sets in `pieces/` are
 open-licensed artwork from the [Lichess project](https://github.com/lichess-org/lila), each under its
-own licence: see `credits.html` and `pieces/README.md`. Accuracy uses Lichess's public formula; the
+own licence: see `credits.html` and `pieces/README.md`. The site is non-commercial, which the CC BY-NC-SA piece sets require. Accuracy uses Lichess's public formula; the
 rest is original.

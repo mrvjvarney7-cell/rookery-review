@@ -3,7 +3,8 @@
 
 import { rookieNotes } from '../rookie/rookie.js';
 import { SUMMARY_CLASSES } from '../review/classes.js';
-import { icon, coachSvg, CLASS_COLORS, CLASS_LABELS } from '../look/icons.js';
+import { icon, coachSvg, classText, CLASS_LABELS } from '../look/icons.js';
+import { SIDE } from '../chess/words.js';
 import { S } from './state.js';
 import { cursorPly, playerInfo } from './position.js';
 import { shownHeaders } from './boardPanel.js';
@@ -15,7 +16,7 @@ function accuracyCard(color) {
   const { accuracy, rating } = S.review.players[color];
   return `<div class="acc-card ${color}"><div class="acc-name"><span class="pavatar small ${color}">${color === 'w' ? '♔' : '♚'}</span><span>${esc(nameOf(color))}</span></div>`
     + `<div class="acc-box">${typeof accuracy === 'number' ? accuracy.toFixed(1) : '–'}</div><div class="acc-label">Accuracy</div>`
-    + `<div class="acc-rating">${rating != null ? `<span>Game rating</span><b>${esc(rating)}</b>` : ''}</div></div>`;
+    + `<div class="acc-rating">${rating != null ? `<span>Estimated game rating</span><b>${esc(rating)}</b>` : ''}</div></div>`;
 }
 
 function notesHtml() {
@@ -31,8 +32,8 @@ function notesHtml() {
 }
 
 function countButton(n, cls, color) {
-  return `<button type="button" class="ccount${n ? '' : ' zero'}" data-cls="${cls}" data-color="${color}"`
-    + `${n ? ` style="color:${CLASS_COLORS[cls]}"` : ' disabled'}>${n}</button>`;
+  return `<button type="button" class="ccount${n ? '' : ' zero'}" data-cls="${cls}" data-color="${color}" aria-label="${SIDE[color]}, ${CLASS_LABELS[cls]}: ${n}"`
+    + `${n ? ` style="color:${classText(cls)}"` : ' disabled'}>${n}</button>`;
 }
 
 export function renderSummary() {

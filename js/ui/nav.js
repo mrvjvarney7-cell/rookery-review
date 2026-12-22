@@ -72,6 +72,7 @@ export function setTab(tab) {
   S.tab = tab;
   for (const [name, id] of [['summary', 'Summary'], ['moves', 'Moves'], ['explain', 'Explain']]) {
     $(`tab${id}`).classList.toggle('active', tab === name);
+    $(`tab${id}`).setAttribute('aria-selected', String(tab === name));
     $(`pane${id}`).hidden = S.running || tab !== name;
   }
   if (tab !== 'explain') stage.board.setMarks(null);

@@ -82,4 +82,5 @@ export function renderEvalBar() {
   text.classList.toggle('on-white', w >= 50);
   text.classList.toggle('on-black', w < 50);
   bar.title = `Evaluation ${formatScore(score)}`;
+  bar.setAttribute('aria-label', bar.title);
 }

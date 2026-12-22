@@ -28,7 +28,17 @@ export const APP_THEMES = {
 };
 
 /** The settings this menu chooses; Reset puts only these back. */
-const MENU_KEYS = ['board', 'set', 'app', 'reactions'];
+const MENU_KEYS = ['board', 'set', 'app', 'reactions', 'shortcuts'];
+
+/** Relative luminance of '#rrggbb' (WCAG). */
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Black or white, whichever is easier to read on `hex`. */
+export const inkOn = (hex) => (luminance(hex) > 0.179 ? '#000' : '#fff');
 
 /** Colours of the chosen board and app theme, and the piece set for `onPieceSet`. */
 function applyTheme(s, onPieceSet) {
@@ -37,6 +47,8 @@ function applyTheme(s, onPieceSet) {
   root.setProperty('--light-sq', b.light);
   root.setProperty('--dark-sq', b.dark);
   root.setProperty('--hl', b.hl);
+  root.setProperty('--coord-light', inkOn(b.light));
+  root.setProperty('--coord-dark', inkOn(b.dark));
   const a = APP_THEMES[s.app] || APP_THEMES.dark;
   root.setProperty('--bg', a.bg);
   root.setProperty('--panel', a.panel);
@@ -73,6 +85,10 @@ function buildMenu(menu) {
     <div class="th-sec">Reactions to big moves</div><div class="th-grid th-grid-2">
       <button type="button" class="th-opt th-toggle" data-kind="reactions" data-key="on"><span class="th-name">Animated</span></button>
       <button type="button" class="th-opt th-toggle" data-kind="reactions" data-key="off"><span class="th-name">Off</span></button>
+    </div>
+    <div class="th-sec">Letter shortcuts (F, M, E)</div><div class="th-grid th-grid-2">
+      <button type="button" class="th-opt th-toggle" data-kind="shortcuts" data-key="on"><span class="th-name">On</span></button>
+      <button type="button" class="th-opt th-toggle" data-kind="shortcuts" data-key="off"><span class="th-name">Off</span></button>
     </div>`;
 }
 
@@ -93,7 +109,7 @@ export function initThemes(button, { onPieceSet }) {
   menu.setAttribute('aria-label', 'Themes');
   buildMenu(menu);
   markActive(menu, getSettings());
-  document.body.appendChild(menu);
+  button.after(menu);               // next in the tab order after its button
 
   const place = () => {
     const r = button.getBoundingClientRect();
@@ -104,7 +120,7 @@ export function initThemes(button, { onPieceSet }) {
   button.setAttribute('aria-expanded', 'false');
   button.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (menu.hidden) { place(); menu.hidden = false; button.setAttribute('aria-expanded', 'true'); }
+    if (menu.hidden) { place(); menu.hidden = false; button.setAttribute('aria-expanded', 'true'); if (e.detail === 0) menu.querySelector('button').focus(); }
     else close();
   });
   menu.addEventListener('click', (e) => {

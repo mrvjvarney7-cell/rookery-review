@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rookery Review · Rookery2 game review</title>
-<meta name="description" content="Free chess game review in your browser: Rookery2 move classifications, accuracy, eval graph and engine lines.">
+<title>Rookery Review · Chess analysis with Rookery2</title>
+<meta name="description" content="Free chess analysis in your browser: Rookery2 move classifications, accuracy, eval graph and engine lines.">
 <meta name="theme-color" content="#262421">
 <link rel="icon" id="favicon" href="data:,">
 <link rel="stylesheet" href="app.css">
@@ -31,7 +31,7 @@
 <main class="layout">
   <section class="board-col" aria-label="Board">
     <div class="player-bar top" id="playerTop"></div>
-    <div class="evalbar" id="evalBar" title="Evaluation">
+    <div class="evalbar" id="evalBar" role="img" aria-label="Evaluation" title="Evaluation">
       <div class="evalbar-fill" id="evalFill"></div>
       <div class="evalbar-mid"></div>
       <span class="evalbar-text" id="evalText">0.0</span>
@@ -40,10 +40,10 @@
     <div class="player-bar bottom" id="playerBottom"></div>
   </section>
 
-  <aside class="panel" aria-label="Game review">
+  <aside class="panel" aria-label="Analysis">
     <div class="panel-head">
       <span class="panel-head-icon" id="headIcon"></span>
-      <h1 id="panelTitle">Game Review</h1>
+      <h1 id="panelTitle" tabindex="-1">Analyse a game</h1>
       <span class="spacer"></span>
       <button type="button" class="btn-ghost" id="takeBackBtn" title="Take back the last move" hidden>Take back</button>
       <button type="button" class="btn-ghost" id="btnNew" hidden>New review</button>
@@ -78,6 +78,7 @@
             <input id="userInput" type="text" placeholder="Username" autocomplete="off" spellcheck="false" aria-label="Username">
             <button type="submit" class="btn-secondary" id="loadGamesBtn">Load</button>
           </form>
+          <p class="form-note">Your browser asks the site you choose for that player's public games. We don't see or keep the username. <a href="privacy.html">Privacy</a></p>
           <div class="games-list" id="gamesList"></div>
         </div>
 
@@ -101,7 +102,7 @@
             <span id="progressText">Preparing…</span>
             <span id="progressPct">0%</span>
           </div>
-          <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+          <div class="progress" id="progressBar" role="progressbar" aria-label="Review progress" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill" id="progressFill"></div></div>
           <div class="progress-sub">
             <span id="progressSub"><span data-engine-name>Rookery2</span> is analysing each position.</span>
             <button type="button" class="btn-secondary btn-small" id="cancelBtn">Cancel</button>
@@ -110,32 +111,32 @@
 
         <div class="coach" id="coach">
           <div class="coach-id" title="Rookie, your coach"><div class="coach-avatar" data-avatar></div><span class="coach-name">Rookie</span></div>
-          <div class="bubble" id="coachBubble"></div>
+          <div class="bubble" id="coachBubble" aria-live="polite"></div>
         </div>
 
         <div class="graph-wrap" id="graphWrap"></div>
 
-        <div class="tabs" id="tabs" role="tablist">
-          <button type="button" class="tab active" data-tab="summary" id="tabSummary" role="tab">Summary</button>
-          <button type="button" class="tab" data-tab="moves" id="tabMoves" role="tab">Moves</button>
-          <button type="button" class="tab" data-tab="explain" id="tabExplain" role="tab" title="Why is the position evaluated like this? (E)">Explain</button>
+        <div class="tabs" id="tabs" role="tablist" aria-label="Review">
+          <button type="button" class="tab active" data-tab="summary" id="tabSummary" role="tab" aria-selected="true" aria-controls="paneSummary">Summary</button>
+          <button type="button" class="tab" data-tab="moves" id="tabMoves" role="tab" aria-selected="false" aria-controls="paneMoves">Moves</button>
+          <button type="button" class="tab" data-tab="explain" id="tabExplain" role="tab" aria-selected="false" aria-controls="paneExplain" title="Why is the position evaluated like this? (E)">Explain</button>
         </div>
 
-        <div class="pane" id="paneSummary">
+        <div class="pane" id="paneSummary" role="tabpanel" aria-labelledby="tabSummary">
           <div class="acc-cards" id="accCards"></div>
           <div class="rookie-notes" id="rookieNotes"></div>
           <table class="class-table" id="classTable"></table>
           <button type="button" class="btn-primary" id="reviewMovesBtn">Review moves</button>
         </div>
 
-        <div class="pane" id="paneMoves" hidden>
+        <div class="pane" id="paneMoves" role="tabpanel" aria-labelledby="tabMoves" hidden>
           <div class="engine-lines" id="engineLines"></div>
           <div class="variation" id="variation" hidden></div>
           <div class="opening-name" id="openingName"></div>
           <div class="move-list" id="moveList"></div>
         </div>
 
-        <div class="pane" id="paneExplain" hidden>
+        <div class="pane" id="paneExplain" role="tabpanel" aria-labelledby="tabExplain" hidden>
           <div class="explain" id="explainBox"></div>
         </div>
       </section>
@@ -147,13 +148,13 @@
         <button type="button" class="btn-secondary btn-play" id="playBtn" title="Make the moves yourself, starting from the FEN above if there is one">Play moves yourself</button>
       </div>
       <div class="nav-row" id="navFoot" hidden>
-        <button type="button" class="icon-btn" id="btnFlip" title="Flip board (F)"></button>
-        <button type="button" class="nav-btn" id="btnFirst" title="Start (↑ / Home)"></button>
-        <button type="button" class="nav-btn wide" id="btnPrev" title="Previous move (←)"></button>
-        <button type="button" class="nav-btn wide" id="btnNext" title="Next move (→)"></button>
-        <button type="button" class="nav-btn" id="btnLast" title="End (↓ / End)"></button>
-        <button type="button" class="icon-btn toggle" id="btnBest" title="Show best move (Space)" aria-pressed="true"></button>
-        <button type="button" class="icon-btn toggle" id="btnLines" title="Engine lines" aria-pressed="true"></button>
+        <button type="button" class="icon-btn" id="btnFlip" aria-label="Flip board" title="Flip board (F)"></button>
+        <button type="button" class="nav-btn" id="btnFirst" aria-label="Start of game" title="Start (↑ / Home)"></button>
+        <button type="button" class="nav-btn wide" id="btnPrev" aria-label="Previous move" title="Previous move (←)"></button>
+        <button type="button" class="nav-btn wide" id="btnNext" aria-label="Next move" title="Next move (→)"></button>
+        <button type="button" class="nav-btn" id="btnLast" aria-label="End of game" title="End (↓ / End)"></button>
+        <button type="button" class="icon-btn toggle" id="btnBest" aria-label="Best move arrow" title="Show best move (Space)" aria-pressed="true"></button>
+        <button type="button" class="icon-btn toggle" id="btnLines" aria-label="Engine lines" title="Engine lines" aria-pressed="true"></button>
       </div>
     </div>
   </aside>
@@ -161,7 +162,8 @@
 
 <footer class="site-foot">
   Powered by <a href="https://lichess.org/@/Rookery2" target="_blank" rel="noopener" data-engine-name>Rookery2</a>.
-  Runs entirely in your browser. Piece sets by their artists · <a href="credits.html">Credits</a>
+  Analysis runs in your browser. Not affiliated with Chess.com or Lichess.
+  <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="credits.html">Credits</a>
 </footer>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>

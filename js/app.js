@@ -12,6 +12,7 @@ import { BoardView } from './look/board.js';
 import { EvalGraph } from './look/graph.js';
 import { initThemes } from './look/themes.js';
 import { isSoundOn, setSoundOn } from './look/sounds.js';
+import { getSetting } from './look/settings.js';
 import { formatScore } from './engine/score.js';
 import { ENGINE_NAME } from './engine/engine.js';
 import { moveLabel } from './chess/words.js';
@@ -94,7 +95,11 @@ function bindReviewScreen() {
   $('btnLines').addEventListener('click', toggleLines);
   onClick('tabs', '.tab', (t) => setTab(t.dataset.tab));
   bindExplainHover();
-  $('coachBubble').addEventListener('click', onCoachClick);
+  $('coachBubble').addEventListener('click', (e) => {
+    onCoachClick(e);
+    // The bubble was redrawn: keep a keyboard user's place in it.
+    if (e.detail === 0 && document.activeElement === document.body) $('coachBubble').querySelector('button')?.focus();
+  });
   $('rookieNotes').addEventListener('click', (e) => {
     const r = e.target.closest('[data-retry]');
     const g = e.target.closest('[data-ply]');
@@ -139,6 +144,9 @@ function onKey(e) {
   if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const letters = getSetting('shortcuts') !== 'off';
+  if (key.length === 1 && key !== ' ' && !letters) return;
+  if (key === ' ' && t?.closest?.('button, a')) return;       // space presses the focused button
   if (key === 'f') { flip(); return; }
   if (key === 'm') { $('soundBtn').click(); return; }
   const reviewing = S.game && !$('runView').hidden;

@@ -2,7 +2,7 @@
 // and the state of the navigation buttons.
 
 import { NOTABLE_CLASSES } from '../review/classes.js';
-import { icon, uiIcon, CLASS_COLORS } from '../look/icons.js';
+import { icon, uiIcon, classText, CLASS_LABELS } from '../look/icons.js';
 import { numberedLine } from '../chess/words.js';
 import { S } from './state.js';
 import { isExploring, totalPlies, cursorPly, fenAtPly } from './position.js';
@@ -14,9 +14,9 @@ function moveCell(m) {
   const cls = S.review?.moves[m.ply - 1].classification;
   let ico = '', extra = '', color = '';
   if (S.play && !cls) ico = '<span class="spinner" title="Being checked"></span>';
-  else if (NOTABLE_CLASSES.has(cls)) { ico = icon(cls, 18); color = ` style="color:${CLASS_COLORS[cls]}"`; }
+  else if (NOTABLE_CLASSES.has(cls)) { ico = icon(cls, 18); color = ` style="color:${classText(cls)}"`; }
   else if (cls === 'book') { ico = icon('book', 18); extra = ' book'; }
-  return `<button type="button" class="mcell${extra}" data-ply="${m.ply}"><span class="mico">${ico}</span><span class="msan"${color}>${esc(m.san)}</span></button>`;
+  return `<button type="button" class="mcell${extra}" data-ply="${m.ply}" aria-label="${esc(m.san)}${cls ? `, ${CLASS_LABELS[cls].toLowerCase()}` : ''}"><span class="mico">${ico}</span><span class="msan"${color}>${esc(m.san)}</span></button>`;
 }
 
 export function buildMoveList() {
@@ -45,10 +45,11 @@ function ensureVisible(el) {
 export function renderMoveHighlight() {
   const el = $('moveList');
   const cur = cursorPly(S);
-  for (const c of el.querySelectorAll('.mcell.active')) c.classList.remove('active', 'branch');
+  for (const c of el.querySelectorAll('.mcell.active')) { c.classList.remove('active', 'branch'); c.removeAttribute('aria-current'); }
   const active = cur > 0 && el.querySelector(`.mcell[data-ply="${cur}"]`);
   if (!active) return;
   active.classList.add('active');
+  active.setAttribute('aria-current', 'true');
   if (isExploring(S)) active.classList.add('branch');
   if (!$('paneMoves').hidden) ensureVisible(active);
 }

@@ -27,3 +27,8 @@ each under its own licence. See https://github.com/lichess-org/lila/blob/master/
 | `rhosgfx` | RhosGFX | CC0 1.0 |
 | `papercut` | Nikolay Anzarov | CC BY 4.0 |
 | `firi` | James Faure | CC BY 4.0 |
+
+Licence texts in `licenses/`: `MIT-chess-art.txt` (fantasy, spatial, celtic), `Apache-2.0.txt`
+(chessnut) and `GPL-3.0.txt` (mpchess; also cburnett and merida, whose GPLv2 "or later" allows it).
+The CC BY-NC-SA sets may not be used commercially: remove them before adding adverts, paid
+features or sales.

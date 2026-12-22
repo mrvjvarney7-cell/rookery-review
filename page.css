@@ -1,0 +1,15 @@
+/* The text pages: credits, privacy, terms. */
+body { margin: 0; background: #302e2b; color: #ffffffde; font: 15px/1.55 system-ui, "Segoe UI", Roboto, Arial, sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 32px 20px 60px; }
+h1 { font-size: 26px; margin: 0 0 6px; } h2 { font-size: 18px; margin: 32px 0 8px; }
+a { color: #95c95e; } p { color: #ffffffb3; }
+table { width: 100%; border-collapse: collapse; background: #262522; border-radius: 8px; overflow: hidden; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #ffffff14; vertical-align: middle; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #ffffffb3; }
+td img { width: 34px; height: 34px; vertical-align: middle; }
+td:first-child { background: linear-gradient(90deg, #ebecd0 50%, #739552 50%); width: 76px; text-align: center; }
+code { color: #ffffff99; font-size: 12.5px; }
+li { color: #ffffffb3; margin: 4px 0; }
+a:focus-visible, button:focus-visible { outline: 3px solid #ffd43b; outline-offset: 2px; }
+button { font: inherit; font-weight: 600; color: #fff; background: #4a4844; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+nav { margin-top: 40px; padding-top: 14px; border-top: 1px solid #ffffff24; }

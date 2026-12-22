@@ -12,7 +12,7 @@ import { $, esc, chip } from './dom.js';
 
 const NOTE = 'These are rules of thumb read off the board. The number itself comes from Rookery2 searching ahead, so the main line can matter more than any single factor. Point at a reason to see its squares.';
 
-const item = (r) => `<li class="ex-item" data-sq="${(r.squares || []).join(' ')}"><span class="ex-dot ${r.side}"></span><span>${esc(r.text)}</span></li>`;
+const item = (r) => `<li class="ex-item"${r.squares?.length ? ' tabindex="0"' : ''} data-sq="${(r.squares || []).join(' ')}"><span class="ex-dot ${r.side}"></span><span>${esc(r.text)}</span></li>`;
 const list = (title, reasons) => (reasons.length ? `<h4 class="ex-h">${esc(title)}</h4><ul class="ex-list">${reasons.map(item).join('')}</ul>` : '');
 
 /** The engine line to explain: the live search once it is deep enough, else the review's score. */
@@ -63,12 +63,16 @@ export function renderExplain() {
     : explanationHtml(fen, line);
 }
 
-/** Outline the squares of the reason under the mouse. */
+/** Outline the squares of the reason under the mouse or with keyboard focus. */
 export function bindExplainHover() {
   const box = $('explainBox');
-  box.addEventListener('mouseover', (e) => {
+  const show = (e) => {
     const li = e.target.closest('.ex-item');
     stage.board.setMarks(li?.dataset.sq ? li.dataset.sq.split(' ') : null);
-  });
-  box.addEventListener('mouseleave', () => stage.board.setMarks(null));
+  };
+  const clear = () => stage.board.setMarks(null);
+  box.addEventListener('mouseover', show);
+  box.addEventListener('mouseleave', clear);
+  box.addEventListener('focusin', show);
+  box.addEventListener('focusout', clear);
 }

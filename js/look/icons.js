@@ -6,6 +6,10 @@ export const CLASS_COLORS = {
   miss: '#ff7769', blunder: '#fa412d', forced: '#97af8b',
 };
 
+/** A class colour made readable as text: on the dark panels, or on Rookie's white bubble. */
+export const classText = (cls) => `color-mix(in srgb, ${CLASS_COLORS[cls]} 75%, #fff)`;
+export const classTextOnWhite = (cls) => `color-mix(in srgb, ${CLASS_COLORS[cls]} 48%, #000)`;
+
 export const CLASS_LABELS = {
   brilliant: 'Brilliant', great: 'Great', best: 'Best', excellent: 'Excellent',
   good: 'Good', book: 'Book', inaccuracy: 'Inaccuracy', mistake: 'Mistake',

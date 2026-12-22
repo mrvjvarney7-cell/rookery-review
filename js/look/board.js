@@ -8,6 +8,8 @@
 //   board.setOrientation('white' | 'black');
 //   board.setMarks(['c4', ...] | null);           // outline squares
 //   board.setPieceSet('merida');                  // redraws the pieces in that set
+//   With the keyboard: Tab to the board, arrow keys choose a square, Enter or Space picks up
+//   and puts down a piece, Escape lets go. Squares are spoken through a live region.
 //   board.react(cls, square, color);              // brilliant/great/mistake/blunder effect
 
 import { pieceUrl, DEFAULT_SET } from './pieces.js';
@@ -15,6 +17,8 @@ import { icon } from './icons.js';
 
 const FILES = 'abcdefgh';
 const PROMO_ORDER = ['q', 'n', 'r', 'b'];
+const PIECE_WORD = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+const STEP = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 function parseFenBoard(fen) {
   const map = new Map();
@@ -63,6 +67,15 @@ export class BoardView {
     el.appendChild(this.arrowSvg);
     this.badgeLayer = this._layer('board-badges');
     this.fxLayer = this._layer('board-fx');
+    this.keyRing = this._layer('board-kb');
+    this.spoken = this._layer('sr-only');
+    this.spoken.setAttribute('aria-live', 'assertive');
+    this.keySq = 'e2';             // the square chosen with the keyboard
+    this.keys = false;             // the board has keyboard focus
+    el.tabIndex = 0;
+    el.setAttribute('role', 'application');
+    el.setAttribute('aria-roledescription', 'chess board');
+    el.setAttribute('aria-label', 'Chess board. Arrow keys choose a square, Enter picks up or puts down a piece, Escape lets go.');
     this._buildSquares();
 
     el.addEventListener('pointerdown', (e) => this._down(e));
@@ -70,6 +83,11 @@ export class BoardView {
     el.addEventListener('pointerup', (e) => this._up(e));
     el.addEventListener('pointercancel', () => this._cancelDrag());
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Only keyboard focus takes the arrow keys: after a click they still step through the game.
+    el.addEventListener('focus', () => { this.keys = el.matches(':focus-visible'); this._applySquareClasses(); if (this.keys) this._say(this._describe(this.keySq)); });
+    el.addEventListener('blur', () => { this.keys = false; this._applySquareClasses(); });
+    el.addEventListener('pointerdown', () => { this.keys = false; this._applySquareClasses(); });
+    el.addEventListener('keydown', (e) => this._key(e));
   }
 
   _layer(cls) {
@@ -135,6 +153,8 @@ export class BoardView {
       d.classList.toggle('check', sq === this.checkSq);
       d.classList.toggle('mark', !!this.marks && this.marks.has(sq));
     }
+    this.keyRing.hidden = !this.keys;
+    this._place(this.keyRing, this.keySq);
   }
 
   // ------------------------------------------------------------ public API
@@ -333,6 +353,54 @@ export class BoardView {
     this.badgeLayer.appendChild(d);
   }
 
+  // ------------------------------------------------------------ keyboard
+  _say(text) { this.spoken.textContent = text; }
+
+  _describe(sq) {
+    const p = this.pieces.get(sq)?.dataset.p;
+    return `${sq}, ${p ? `${p[0] === 'w' ? 'white' : 'black'} ${PIECE_WORD[p[1]]}` : 'empty'}`;
+  }
+
+  _key(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.promo) {
+      if (e.key === 'Escape') { this._closePromo(); this.el.focus(); }
+      e.stopPropagation();
+      return;
+    }
+    if (!this.keys) return;
+    const step = STEP[e.key];
+    if (step) {
+      const [c, r] = this._colRow(this.keySq);
+      this.keySq = this._sqFromColRow(c + step[0], r + step[1]) ?? this.keySq;
+      const canGo = this.selected && this._movesFrom(this.selected).some((m) => m.to === this.keySq);
+      this._say(this._describe(this.keySq) + (canGo ? ', can move here' : ''));
+      this._applySquareClasses();
+    } else if (e.key === 'Enter' || e.key === ' ') this._pick(this.keySq);
+    else if (e.key === 'Escape' && this.selected) { this.selected = null; this._applySquareClasses(); this._renderHints(); this._say('Let go'); }
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  /** Enter on a square: move the picked-up piece there, or pick up the piece on it. */
+  _pick(sq) {
+    const from = this.selected;
+    if (from && this._movesFrom(from).some((m) => m.to === sq)) {
+      const what = this._describe(from).split(', ')[1];
+      this._tryMove(from, sq, false);
+      if (this.promo) this.promo.wrap.querySelector('button').focus();
+      else this._say(`${what} to ${sq}`);
+      return;
+    }
+    const n = sq === from ? 0 : new Set(this._movesFrom(sq).map((m) => m.to)).size;
+    this.selected = n ? sq : null;
+    this._applySquareClasses();
+    this._renderHints();
+    this._say(n ? `Picked up ${this._describe(sq)}. ${n} ${n === 1 ? 'square' : 'squares'} to go to.`
+      : sq === from ? 'Let go' : `${this._describe(sq)}, can't move`);
+  }
+
   // ------------------------------------------------------------ interaction
   _down(e) {
     if (e.button !== undefined && e.button !== 0) return;
@@ -447,6 +515,7 @@ export class BoardView {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'promo-opt';
+      b.ariaLabel = `Promote to ${PIECE_WORD[p.toUpperCase()]}`;
       b.title = { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' }[p];
       b.style.backgroundImage = `url("${pieceUrl(color + p.toUpperCase(), this.pieceSet)}")`;
       b.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -456,6 +525,7 @@ export class BoardView {
         this.selected = null;
         this._renderHints();
         this.onMove(m, { dragged });
+        if (e.detail === 0) this.el.focus();        // chosen with the keyboard
       });
       col.appendChild(b);
     }

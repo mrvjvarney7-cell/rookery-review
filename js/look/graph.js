@@ -24,6 +24,8 @@ export class EvalGraph {
     container.classList.add('graph');
     container.innerHTML = '';
     this.canvas = document.createElement('canvas');
+    this.canvas.setAttribute('role', 'img');
+    this.canvas.setAttribute('aria-label', 'Evaluation graph. The Moves tab lists the same moves.');
     this.tip = document.createElement('div');
     this.tip.className = 'graph-tip';
     this.tip.hidden = true;
