@@ -21,7 +21,7 @@ import { sanLine } from '../chess/pgn.js';
 import { bookName, isBook } from './openings.js';
 import { CLASSES } from './classes.js';
 import { winPct, povWin, mateWinner, terminalScore } from '../engine/score.js';
-import { exchangeInfo } from './exchange.js';
+import { exchangeInfo, pieceLeftEnPrise } from './exchange.js';
 import { moveComment } from './comments.js';
 
 /** @typedef {import('../engine/score.js').Score} Score */
@@ -194,14 +194,16 @@ function greatRule(x, c) {
 }
 
 /** Brilliant: a best/excellent/great move that sacrifices >= 2 points of material (static
- *  exchange), not already > 95% before (unless it is the only way to force mate), and still
+ *  exchange), or the engine's best move when it leaves an attacked piece to be taken although
+ *  it could have been saved; not already > 95% before (unless it is the only way to force mate), and still
  *  good after (>= 50%, or holding a slightly worse position without losing ground). */
 function brilliantRule(x, c) {
   if (!['best', 'excellent', 'great'].includes(x.cls) || c.after.isStalemate()) return;
   const forcingMate = c.playedIsBest && c.afterMate > 0 && !c.secondMates;
   if ((c.mb < 95 || forcingMate) && (c.ma >= 50 || (c.ma >= 40 && c.ma >= c.mb - 1))) {
     const ex = exchangeInfo(c.mv.fenBefore, c.mv.uci);
-    if (ex.sacrifice >= 2) { x.cls = 'brilliant'; x.flag = { sac: ex }; }
+    const left = ex.sacrifice < 2 && c.playedIsBest ? pieceLeftEnPrise(c.mv.fenBefore, c.mv.uci, ex) : null;
+    if (ex.sacrifice >= 2 || left) { x.cls = 'brilliant'; x.flag = { sac: ex, left }; }
   }
 }
 

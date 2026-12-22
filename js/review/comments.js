@@ -73,6 +73,14 @@ function brilliantComment(r, c, mv, seed) {
   let what = p ? PIECE_NAME[p[1]] : 'material';
   if (p && ex && ex.lossAfter + (took ? PIECE_VALUE[took[1]] : 0) < PIECE_VALUE[p[1]] - 0.5) what = 'material';
   const tail = /[+#]$/.test(r.san) ? 'tears open the king' : (c.ma >= 80 ? 'is decisive' : 'is fully justified');
+  const left = c.flag?.left;
+  if (left && left.sq !== mv.to) {   // a threat ignored: the piece offered isn't the one that moved
+    const piece = `${PIECE_NAME[left.type]} on ${left.sq}`;
+    return pick([
+      `${r.san}!! is brilliant: it leaves the ${piece} to be taken, and the sacrifice ${tail}.`,
+      `${r.san}!! is brilliant. Ignoring the threat to the ${piece} ${tail}.`,
+    ], seed);
+  }
   return pick([
     `${r.san}!! is brilliant: the ${what} sacrifice ${tail}.`,
     `${r.san}!! — a brilliant ${what} sacrifice that ${tail}.`,

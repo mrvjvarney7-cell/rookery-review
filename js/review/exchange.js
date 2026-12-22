@@ -53,3 +53,37 @@ export function exchangeInfo(fenBefore, uci) {
   const lossAfter = matBefore + bestExchange(b);
   return { lossAfter, lossNull, sacrifice: lossAfter - Math.max(0, lossNull), gain: -lossAfter };
 }
+
+/** Material the mover ends up short after `uci`, if the opponent then grabs what it can. */
+function lossAfterMove(b, uci) {
+  const before = b.material(b.turn);
+  b.move(uci);
+  const loss = before + bestExchange(b);
+  b.undo();
+  return loss;
+}
+
+/** The mover's piece the opponent wins most by taking after `uci`, as {sq, type}, or null. */
+function offeredPiece(b, uci) {
+  b.move(uci);
+  let top = null, most = b.material(b.turn);
+  for (const m of captureMoves(b)) {
+    if (!m.captured) continue;
+    b.move(m.uci);
+    const won = -bestExchange(b);
+    b.undo();
+    if (won > most) { most = won; top = { sq: m.to, type: m.captured }; }
+  }
+  b.undo();
+  return top;
+}
+
+/** A threat ignored on purpose: material worth >= 2 was already en prise, `uci` still lets it
+ *  be taken, and another move would have saved it. `ex` is exchangeInfo of the same move.
+ *  Returns the piece left to be taken as {sq, type}, or null if this is no such move. */
+export function pieceLeftEnPrise(fenBefore, uci, ex) {
+  if (ex.lossNull < 2 || ex.lossAfter < 2) return null;
+  const b = new Board(fenBefore);
+  const savable = b.legalMoves({ san: false }).some((m) => m.uci !== uci && lossAfterMove(b, m.uci) < 1);
+  return savable ? offeredPiece(b, uci) : null;
+}

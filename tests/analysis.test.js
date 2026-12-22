@@ -3,7 +3,7 @@ import { Board, STARTPOS } from '../js/chess/chess.js';
 import { bookReady } from '../js/review/openings.js';
 import { reviewGame, moveAccuracy, estimateRating } from '../js/review/analysis.js';
 import { cpToWin, winPct } from '../js/engine/score.js';
-import { exchangeInfo } from '../js/review/exchange.js';
+import { exchangeInfo, pieceLeftEnPrise } from '../js/review/exchange.js';
 import { CLASSES } from '../js/review/classes.js';
 
 await bookReady;   // reviews name the opening from the book
@@ -175,6 +175,27 @@ test('brilliant: Greek gift Bxh7+ sacrifice', () => {
   // ... nor when the mover is clearly losing afterwards.
   const r3 = reviewGame(makeGame(fen, ['Bxh7+']), [E(L(-300, 'd3h7'), L(-320, 'e1g1')), E(L(-300, 'g8h7'))]);
   assert(r3.moves[0].classification !== 'brilliant', r3.moves[0].classification);
+});
+
+test('brilliant: leaving an attacked piece to be taken', () => {
+  // 22. g4 has just attacked the bishop on f5; 22...Qf3 ignores it.
+  const fen = '3r1rk1/pp3p2/2q3pb/2p1Pb1p/3p1PPP/1P6/PBPQ1N2/2K3RR b - - 0 22';
+  const review = (uci, best, cp, second) => reviewGame(makeGame(fen, [uci]),
+    [E(L(cp, best), L(second, 'h5g4')), E(L(cp, 'g4g5'))]).moves[0];
+  const r = review('c6f3', 'c6f3', -361, -238);
+  assertEqual(r.classification, 'brilliant');
+  assert(/bishop on f5/.test(r.comment), r.comment);
+  assertEqual(review('f5e6', 'f5e6', -361, -238).classification, 'best', 'saving the bishop');
+  assert(review('c6f3', 'h5g4', -361, -355).classification !== 'brilliant', "not the engine's best move");
+  assert(review('c6f3', 'c6f3', 200, 300).classification !== 'brilliant', 'worse afterwards');
+});
+
+test('not brilliant: a piece that could not be saved', () => {
+  // The pawn forks two knights that can't both be saved, so losing one is no choice.
+  const fen = '6k1/8/8/8/3p4/2N1N3/8/6K1 w - - 0 1';
+  const ex = exchangeInfo(fen, 'g1g2');
+  assert(ex.lossNull >= 2 && ex.lossAfter >= 2, JSON.stringify(ex));
+  assertEqual(pieceLeftEnPrise(fen, 'g1g2', ex), null);
 });
 
 test('not brilliant: an equal recapture', () => {
