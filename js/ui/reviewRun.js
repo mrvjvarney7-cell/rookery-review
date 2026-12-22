@@ -4,7 +4,7 @@
 import { STARTPOS } from '../chess/chess.js';
 import { parsePgn } from '../chess/pgn.js';
 import { ENGINE_NAME, runReview } from '../engine/engine.js';
-import { reviewGame } from '../review/analysis.js';
+import { reviewWithSecondLooks } from '../review/secondLook.js';
 import { bookReady } from '../review/openings.js';
 import { winPct } from '../engine/score.js';
 import { GRAPH_CLASSES } from '../review/classes.js';
@@ -121,7 +121,15 @@ export async function startReview() {
     $('progressText').textContent = 'Classifying moves…';
     await bookReady;
     if (S.reviewCtrl !== ctrl) return;
-    S.review = reviewGame(game, evals);
+    const review = await reviewWithSecondLooks(eng, game, evals, {
+      depth,
+      signal: ctrl.signal,
+      onLook: (k, n) => {
+        if (S.reviewCtrl === ctrl) $('progressText').textContent = `Second look at sacrifice ${k} of ${n}…`;
+      },
+    });
+    if (S.reviewCtrl !== ctrl) return;
+    S.review = review;
     S.reviewCtrl = null;
     finishReview();
     setEngineStatus('ready', `${ENGINE_NAME} ready`);

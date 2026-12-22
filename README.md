@@ -30,7 +30,7 @@ Playwright, as CI does.
 |---|---|
 | `js/chess/` | Rules and notation: `fen.js`, `chess.js` (`Board`: moves, SAN, perft), `pgn.js`, `words.js` (English for moves), `games.js` (Chess.com / Lichess) |
 | `js/engine/` | `engine.js` (`Engine`, `runReview`), `worker.js` + `rookery2.wasm` (the engine in its Web Worker), `engines.js` (the page's two workers), `score.js` (win%, score text) |
-| `js/review/` | `analysis.js` (classification, accuracy), `liveReview.js` (a game still being played), `classes.js`, `comments.js`, `exchange.js`, `openings.js` + `data/openings.txt` |
+| `js/review/` | `analysis.js` (classification, accuracy), `liveReview.js` (a game still being played), `secondLook.js` (a deeper search of sacrifices marked as errors), `classes.js`, `comments.js`, `exchange.js`, `openings.js` + `data/openings.txt` |
 | `js/rookie/` | `rookie.js` (notes, retry rules), `explain.js` + `mainline.js` (Explain tab) |
 | `js/look/` | `board.js`, `graph.js`, `icons.js`, `pieces.js`, `themes.js`, `settings.js`, `sounds.js`, `reactions.js` |
 | `js/ui/` | `state.js`, `position.js`, `nav.js`, `reviewRun.js`, `playMode.js` and one module per panel (`boardPanel`, `coach`, `retry`, `moveList`, `live`, `explainView`, `summaryView`, `gamesView`) |

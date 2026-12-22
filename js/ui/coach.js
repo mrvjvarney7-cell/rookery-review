@@ -60,8 +60,8 @@ function moveBubble() {
   const cls = rm.classification;
   const head = `${icon(cls, 24)}<span class="bh-title"><b style="color:${CLASS_COLORS[cls]}">${esc(rm.san)}</b> ${esc(CLASS_PHRASE[cls])}</span>`
     + `<span class="spacer"></span>${chip(rm.scoreAfter)}`;
-  let extra = '';
-  if (rm.bestSan && rm.bestUci !== rm.uci && !NO_BETTER_MOVE.has(cls)) extra = bestLineHtml(rm.bestPvSan.length ? rm.bestPvSan : [rm.bestSan]);
+  let extra = S.play?.looking === S.ply ? '<p><span class="spinner"></span> That gives up material, so I\'m taking a second look…</p>' : '';
+  if (rm.bestSan && rm.bestUci !== rm.uci && !NO_BETTER_MOVE.has(cls)) extra += bestLineHtml(rm.bestPvSan.length ? rm.bestPvSan : [rm.bestSan]);
   if (RETRY_CLASSES.has(cls) && rm.bestUci) {
     extra += `<div class="coach-acts"><button type="button" class="btn-secondary coach-btn" data-act="retry" data-ply="${S.ply}">${uiIcon('flip', 15)} Retry with Rookie</button></div>`;
   }
