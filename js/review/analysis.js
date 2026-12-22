@@ -4,7 +4,7 @@
 //
 // `game` comes from parsePgn (pgn.js); evals[i] from runReview (engine.js) describes position i,
 // the position before ply i+1: {lines: [{score, pv, pvSan}], best first} or, for a finished
-// game, {lines: [], terminal, score}.
+// game, {lines: [], terminal, score}. It may also carry the bait found by traps.js.
 //
 // Conventions
 //   * Scores are White's point of view (score.js); every judgement is made from the mover's.
@@ -207,6 +207,15 @@ function brilliantRule(x, c) {
   }
 }
 
+/** Sly: a good move or an inaccuracy that sets a trap. Taking the material it leaves (the
+ *  natural reply, searched by traps.js) costs the opponent >= 10 points of win%, and leaves the
+ *  mover no worse than equal-ish and better off than the engine's own move would have. */
+function slyRule(x, c) {
+  if ((x.cls !== 'good' && x.cls !== 'inaccuracy') || !c.bait) return;
+  const taken = povWin(winPct(c.bait.score), c.color);
+  if (taken - c.ma >= 10 && taken > c.mb && taken >= 40) { x.cls = 'sly'; x.flag = { bait: c.bait }; }
+}
+
 /** Classification, loss (0-1) and a comment flag for one move. */
 function classifyMove(c) {
   if (c.legalCount === 1) return { cls: 'forced', loss: 0, flag: null };
@@ -218,6 +227,7 @@ function classifyMove(c) {
   missRule(x, c);
   greatRule(x, c);
   brilliantRule(x, c);
+  slyRule(x, c);
   return x;
 }
 
@@ -238,7 +248,7 @@ export function reviewGame(game, evals = []) {
     const playedIsBest = !!bestUci && mv.uci === bestUci;
     const ma = povWin(graph[idx + 1], color);
     const c = {
-      mv, before, after, color, opp: color === 'w' ? 'b' : 'w', playedIsBest, book: book[idx].book,
+      mv, before, after, color, bait: evals[idx + 1]?.bait, opp: color === 'w' ? 'b' : 'w', playedIsBest, book: book[idx].book,
       legalCount: before.legalMoves({ san: false }).length,
       deliversMate: after.isCheckmate(),
       mb: povWin(graph[idx], color), ma, rawMb: povWin(rawGraph[idx], color),

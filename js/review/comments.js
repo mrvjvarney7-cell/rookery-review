@@ -148,6 +148,12 @@ export function moveComment(r, c, mv, nextEval) {
       return best
         ? pick([`${san} is solid, but ${best} was stronger.`, `${san} is a decent move. ${best} was better.`, `${san} is fine, though ${best} was more accurate.`], seed)
         : `${san} is a solid move.`;
+    case 'sly': {
+      const { san: take, refutation } = c.flag.bait;
+      const answer = nextEval?.lines?.[0]?.pvSan?.[0];
+      return `${san} is a sly try: ${take} looks tempting but ${refutation ? `runs into ${refutation}` : 'backfires'}.`
+        + `${answer ? ` ${answer} is the right answer.` : ''}${best ? ` ${best} was better against perfect play.` : ''}`;
+    }
     case 'inaccuracy': case 'mistake': case 'blunder': return errorComment(r, c, mv, nextEval, seed);
     case 'miss': return missComment(r, c, mv, seed);
     default: return `${san}.`;

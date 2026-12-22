@@ -1,12 +1,14 @@
 // secondLook.js - a longer search for sacrifices first marked as errors. A deep sacrifice can
 // look like lost material to the normal search, so before calling it a mistake the engine
-// searches the positions around it again, deeper, and the game is classified anew.
+// searches the positions around it again, deeper, and the game is classified anew. Possible
+// traps (traps.js) are tried after that.
 
 import { evalPosition } from '../engine/engine.js';
 import { winPct, povWin } from '../engine/score.js';
 import { RETRY_CLASSES } from './classes.js';
 import { exchangeInfo, pieceLeftEnPrise } from './exchange.js';
 import { reviewGame } from './analysis.js';
+import { possibleTraps, tryBait } from './traps.js';
 
 const EXTRA_DEPTH = 6;
 const MOVE_TIME = 3000;     // ms, per position (two positions at most)
@@ -43,7 +45,8 @@ export async function lookAgain(engine, game, evals, ply, { depth = 18, signal }
   return out;
 }
 
-/** reviewGame() with a second look at every sacrifice in doubt. onLook(k, n) before each. */
+/** reviewGame() with a second look at every sacrifice in doubt (onLook(k, n) before each) and
+ *  every possible trap tried. */
 export async function reviewWithSecondLooks(engine, game, evals, { depth, signal, onLook } = {}) {
   let review = reviewGame(game, evals);
   const plies = sacrificesInDoubt(game, review).reverse();   // last first, as runReview searches
@@ -52,5 +55,7 @@ export async function reviewWithSecondLooks(engine, game, evals, { depth, signal
     evals = await lookAgain(engine, game, evals, ply, { depth, signal });
   }
   if (plies.length) review = reviewGame(game, evals);
-  return review;
+  const traps = possibleTraps(game, review, evals).reverse();
+  for (const ply of traps) evals = await tryBait(engine, game, evals, ply, { depth, signal });
+  return traps.length ? reviewGame(game, evals) : review;
 }

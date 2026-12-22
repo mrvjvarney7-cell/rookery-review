@@ -2,7 +2,7 @@
 
 export const CLASS_COLORS = {
   brilliant: '#c08cff', great: '#5cc4f2', best: '#4fc98a', excellent: '#8fd3a8',
-  good: '#b7cdb4', book: '#cbb596', inaccuracy: '#f0d95c', mistake: '#f79a5b',
+  good: '#b7cdb4', sly: '#b6e24a', book: '#cbb596', inaccuracy: '#f0d95c', mistake: '#f79a5b',
   miss: '#f28bb4', blunder: '#ff6470', forced: '#aaa5b8',
 };
 
@@ -13,7 +13,7 @@ export const classTextOnWhite = (cls) => `color-mix(in srgb, ${CLASS_COLORS[cls]
 /** The site's own names for the classes (the keys are internal). */
 export const CLASS_LABELS = {
   brilliant: 'Stunner', great: 'Sharp', best: 'Top move', excellent: 'Strong',
-  good: 'Solid', book: 'Theory', inaccuracy: 'Inaccuracy', mistake: 'Mistake',
+  good: 'Solid', sly: 'Sly', book: 'Theory', inaccuracy: 'Inaccuracy', mistake: 'Mistake',
   miss: 'Missed chance', blunder: 'Blunder', forced: 'Only move',
 };
 
@@ -28,6 +28,7 @@ const GLYPHS = {
   best: () => solid('M4.6 8.6l3 2.5L10 7.2l2.4 3.9 3-2.5-1.1 7.2H5.7z'),
   excellent: () => line('M6 11.2L10 7.6l4 3.6M6 15.8l4-3.6 4 3.6'),
   good: () => line('M5.8 13.8L10 9.8l4.2 4', 2.5),
+  sly: () => line('M12.6 7v6.4a3.1 3.1 0 0 1-6.2 0V11l2 1.7', 2),
   book: () => solid('M6.6 7h6.8v9.8L10 14l-3.4 2.8z'),
   inaccuracy: () => line('M5 13c1.6-3 3.4-3 5-1.2s3.4 1.8 5-1.2', 2.3),
   mistake: () => line('M5.8 10L10 14l4.2-4', 2.5),

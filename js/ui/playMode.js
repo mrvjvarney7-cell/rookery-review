@@ -4,7 +4,7 @@
 // S.play = {evals: evaluation of each position (evalPosition), ctrl: AbortController of the
 //           running search or null, at: the position it is searching, ready: engine told of
 //           the new game, looking: ply of the sacrifice getting a second look or 0, looked:
-//           Set of plies that have had theirs}
+//           Set of plies that have had theirs, tried: Set of plies whose trap was searched}
 // S.game and S.review are rebuilt after every move and every answer (liveReview.js), so all
 // the review's panels work on the game so far.
 
@@ -14,6 +14,7 @@ import { ENGINE_NAME, evalPosition } from '../engine/engine.js';
 import { bookReady } from '../review/openings.js';
 import { newGame, withMoves, reviewSoFar } from '../review/liveReview.js';
 import { sacrificesInDoubt, lookAgain } from '../review/secondLook.js';
+import { possibleTraps, tryBait } from '../review/traps.js';
 import { react } from '../look/reactions.js';
 import { S, stage, engines } from './state.js';
 import { fenAtPly, isExploring, totalPlies } from './position.js';
@@ -40,7 +41,7 @@ export function startPlay() {
     if (!pasted.moves.length) start = pasted.startFen;
   } catch { /* empty or not a position: the normal start */ }
   clearGame();
-  S.play = { evals: [], ctrl: null, at: -1, ready: false, looking: 0, looked: new Set() };
+  S.play = { evals: [], ctrl: null, at: -1, ready: false, looking: 0, looked: new Set(), tried: new Set() };
   S.depth = parseInt($('depthSelect').value, 10) || 18;
   showView('run');
   setGame(newGame(start));
@@ -68,9 +69,9 @@ function setGame(game, kept = 0) {
   const P = S.play;
   S.game = game;
   P.evals.length = Math.min(P.evals.length, kept + 1);
-  P.looked = new Set([...P.looked].filter((ply) => ply <= kept));
-  // A second look gives way to the new move; it is taken up again afterwards.
-  if (P.ctrl && (P.looking || P.at > kept)) { P.ctrl.abort(); P.ctrl = null; P.looking = 0; }
+  for (const k of ['looked', 'tried']) P[k] = new Set([...P[k]].filter((ply) => ply <= kept));
+  // A second look or a trap search gives way to the new move; it is taken up again afterwards.
+  if (P.ctrl && P.at > kept) { P.ctrl.abort(); P.ctrl = null; P.looking = 0; }
   S.explore = null;
   S.ply = game.moves.length;
   S.hoverArrow = null;
@@ -110,7 +111,9 @@ async function check() {
   if (!P || P.ctrl) return;
   if (P.evals.length > totalPlies(S)) {
     const [doubt] = sacrificesInDoubt(S.game, S.review, (ply) => P.looked.has(ply));
-    if (doubt) { secondLook(P, doubt); return; }
+    if (doubt) { lookDeeper(P, doubt, lookAgain); return; }
+    const [trap] = possibleTraps(S.game, S.review, P.evals).filter((ply) => !P.tried.has(ply));
+    if (trap) { lookDeeper(P, trap, tryBait); return; }
     if (!S.liveCtrl) setEngineStatus('ready', `${ENGINE_NAME} ready`);
     return;
   }
@@ -141,26 +144,28 @@ async function check() {
   }
 }
 
-/** Search a sacrifice marked as an error again, deeper, and correct its class if need be. */
-async function secondLook(P, ply) {
+/** One more search about move `ply`, correcting its class if need be: `search` is lookAgain for
+ *  a sacrifice marked as an error, or tryBait for a possible trap. */
+async function lookDeeper(P, ply, search) {
   const ctrl = new AbortController();
   const current = () => S.play === P && P.ctrl === ctrl;
   const was = S.review.moves[ply - 1].classification;
   P.ctrl = ctrl;
-  P.looking = ply;
+  if (search === lookAgain) P.looking = ply;
+  P.at = Infinity;                       // any new move interrupts it
   renderReviewed();
   let evals = null;
   try {
     if (!S.liveCtrl) setEngineStatus('busy', 'Second look');
     const eng = await engines.get('review');
-    evals = await lookAgain(eng, S.game, P.evals, ply, { depth: S.depth, signal: ctrl.signal });
+    evals = await search(eng, S.game, P.evals, ply, { depth: S.depth, signal: ctrl.signal });
   } catch (e) {
     if (current()) console.error(e);     // the first label stands
   }
   if (!current()) return;
   P.ctrl = null;
   P.looking = 0;
-  P.looked.add(ply);
+  (search === lookAgain ? P.looked : P.tried).add(ply);
   if (evals) P.evals = evals;
   rebuild();
   renderReviewed();
