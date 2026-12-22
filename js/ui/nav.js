@@ -12,6 +12,7 @@ import { retryOwnsMove, retryMove, syncRetry } from './retry.js';
 import { renderMoveHighlight, renderVariation, renderOpening, renderNavState } from './moveList.js';
 import { scheduleLive, renderEngineLines } from './live.js';
 import { renderExplain } from './explainView.js';
+import { atPlayEnd, addMove } from './playMode.js';
 import { $ } from './dom.js';
 
 let lastRenderedFen = null;
@@ -23,6 +24,28 @@ function announceMove(fen, last) {
   if (last.cls) react(last.cls, { rookieEl: rookieEl(), board: stage.board, square: last.to });
 }
 
+const badgeOf = (last) => (last?.cls ? { square: last.to, cls: last.cls } : null);
+
+/** Everything around the board that shows the review of the current position. */
+function renderPanels() {
+  renderPlayers();
+  renderArrows();
+  renderEvalBar();
+  renderCoach();
+  renderMoveHighlight();
+  renderVariation();
+  renderOpening();
+  renderNavState();
+}
+
+/** The shown position's review changed but the position did not (play mode): redraw without
+ *  disturbing a move the player is in the middle of making. */
+export function renderReviewed() {
+  stage.board.setBadge(badgeOf(lastMove(S)));
+  renderPanels();
+  renderExplain();
+}
+
 /** Draw everything that depends on the shown position. */
 export function render({ animate = false } = {}) {
   const { board, graph } = stage;
@@ -32,7 +55,7 @@ export function render({ animate = false } = {}) {
   const b = new Board(fen);
   board.setPosition(fen, {
     lastMove: last && { from: last.from, to: last.to },
-    badge: last?.cls ? { square: last.to, cls: last.cls } : null,
+    badge: badgeOf(last),
     animate,
     check: b.inCheck(),
   });
@@ -41,14 +64,7 @@ export function render({ animate = false } = {}) {
   lastRenderedFen = fen;
 
   graph.setCursor(S.game ? cursorPly(S) : null);
-  renderPlayers();
-  renderArrows();
-  renderEvalBar();
-  renderCoach();
-  renderMoveHighlight();
-  renderVariation();
-  renderOpening();
-  renderNavState();
+  renderPanels();
   scheduleLive();
 }
 
@@ -109,10 +125,12 @@ export function showLineMove(idx) {
   render({ animate: false });
 }
 
-/** A move made on the board: the retry challenge's answer, the game's next move or a side line. */
+/** A move made on the board: the retry challenge's answer, a new move of the game being
+ *  played, the game's next move or a side line. */
 export function playMove(m, dragged) {
   if (!S.game || S.running) return;
   if (retryOwnsMove(currentFen(S))) { retryMove(m); return; }
+  if (atPlayEnd()) { if (S.tab === 'summary') setTab('moves'); addMove(m.uci, dragged); return; }
   const b = new Board(currentFen(S));
   const played = b.move(m.uci);
   if (!played) return;

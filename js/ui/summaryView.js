@@ -19,6 +19,7 @@ function accuracyCard(color) {
 }
 
 function notesHtml() {
+  if (S.play && S.game.result === '*' && S.game.moves.length < 20) return '';   // too early to judge
   const { moments, tips } = rookieNotes(S.review, S.game, { w: nameOf('w'), b: nameOf('b') });
   if (!moments.length && !tips.length) return '';
   const items = moments.map((m) => `<li class="rn-item"><button type="button" class="rn-go" data-ply="${m.ply}" title="Go to this move">`

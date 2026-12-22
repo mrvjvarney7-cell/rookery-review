@@ -5,6 +5,7 @@
 //   ui/position.js   pure helpers over S (shown position, side line, scores)
 //   ui/nav.js        render() and moving around the game
 //   ui/reviewRun.js  start screen, running and cancelling a review
+//   ui/playMode.js   playing a game by hand, each move checked as it is made
 //   the other ui/ modules draw one part of the page each; README.md maps the folders
 
 import { BoardView } from './look/board.js';
@@ -19,6 +20,7 @@ import { S, stage } from './ui/state.js';
 import { totalPlies, scoreAt } from './ui/position.js';
 import { goTo, prev, next, backToGame, showLineMove, playMove, playLine, flip, toggleBest, setTab } from './ui/nav.js';
 import { startReview, cancelReview, resetToStart, previewInput, pickGame, loadSample, showStart } from './ui/reviewRun.js';
+import { startPlay, takeBack, keepLine } from './ui/playMode.js';
 import { loadGames } from './ui/gamesView.js';
 import { startRetry, onCoachClick } from './ui/retry.js';
 import { scheduleLive, stopLive } from './ui/live.js';
@@ -62,6 +64,7 @@ function onClick(id, selector, handler) {
 
 function bindStartScreen() {
   $('startBtn').addEventListener('click', startReview);
+  $('playBtn').addEventListener('click', startPlay);
   $('cancelBtn').addEventListener('click', cancelReview);
   $('btnNew').addEventListener('click', resetToStart);
   $('sampleLink').addEventListener('click', loadSample);
@@ -102,6 +105,8 @@ function bindReviewScreen() {
   onClick('moveList', '.mcell[data-ply]', (c) => goTo(parseInt(c.dataset.ply, 10)));
   onClick('classTable', '.ccount', (b) => { const ply = nextOfClass(b.dataset.cls, b.dataset.color); if (ply) goTo(ply); });
   onClick('variation', '[data-act="back"]', backToGame);
+  onClick('variation', '[data-act="keep"]', keepLine);
+  $('takeBackBtn').addEventListener('click', takeBack);
   onClick('variation', '.vmove', (b) => showLineMove(parseInt(b.dataset.vidx, 10)));
 
   const lines = $('engineLines');

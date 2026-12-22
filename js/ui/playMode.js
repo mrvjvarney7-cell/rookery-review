@@ -1,0 +1,146 @@
+// playMode.js - playing a game through by hand: both sides' moves are made on the board, and
+// each one is checked by Rookery2 and classified while the game goes on.
+//
+// S.play = {evals: evaluation of each position (evalPosition), ctrl: AbortController of the
+//           running search or null, at: the position it is searching, ready: engine told of
+//           the new game}
+// S.game and S.review are rebuilt after every move and every answer (liveReview.js), so all
+// the review's panels work on the game so far.
+
+import { STARTPOS } from '../chess/chess.js';
+import { parsePgn } from '../chess/pgn.js';
+import { ENGINE_NAME, evalPosition } from '../engine/engine.js';
+import { bookReady } from '../review/openings.js';
+import { newGame, withMoves, reviewSoFar } from '../review/liveReview.js';
+import { react } from '../look/reactions.js';
+import { S, stage, engines } from './state.js';
+import { fenAtPly, isExploring, totalPlies } from './position.js';
+import { render, renderReviewed, setTab } from './nav.js';
+import { setEngineStatus } from './live.js';
+import { clearRetry } from './retry.js';
+import { rookieEl } from './coach.js';
+import { buildMoveList } from './moveList.js';
+import { renderSummary } from './summaryView.js';
+import { clearGame, showView, renderGraph } from './reviewRun.js';
+import { $, toast, errMsg } from './dom.js';
+
+const MOVE_TIME = 3000;   // ms: the longest one position may keep the player waiting
+
+/** At the end of a game being played, so the next move on the board belongs to the game. */
+export const atPlayEnd = () => !!S.play && !isExploring(S) && S.ply === totalPlies(S);
+
+/** Start an empty game, from the FEN in the text box if there is one. */
+export function startPlay() {
+  if (S.running) return;
+  let start = STARTPOS;
+  try {
+    const pasted = parsePgn($('pgnInput').value);
+    if (!pasted.moves.length) start = pasted.startFen;
+  } catch { /* empty or not a position: the normal start */ }
+  clearGame();
+  S.play = { evals: [], ctrl: null, at: -1, ready: false };
+  S.depth = parseInt($('depthSelect').value, 10) || 18;
+  showView('run');
+  setGame(newGame(start));
+  setTab('moves');
+  render();
+  check();
+}
+
+/** Leave play mode, stopping its search. */
+export function stopPlay() {
+  const P = S.play;
+  S.play = null;
+  P?.ctrl?.abort();
+}
+
+function rebuild() {
+  S.review = reviewSoFar(S.game, S.play.evals);
+  renderGraph();
+  renderSummary();
+  buildMoveList();
+}
+
+/** Continue with `game`, whose positions up to `kept` are unchanged. */
+function setGame(game, kept = 0) {
+  const P = S.play;
+  S.game = game;
+  P.evals.length = Math.min(P.evals.length, kept + 1);
+  if (P.ctrl && P.at > kept) { P.ctrl.abort(); P.ctrl = null; }
+  S.explore = null;
+  S.ply = game.moves.length;
+  S.hoverArrow = null;
+  rebuild();
+}
+
+/** Add the move `uci`, just made on the board, to the game. */
+export function addMove(uci, dragged) {
+  const n = totalPlies(S);
+  setGame(withMoves(S.game, n, [uci]), n);
+  render({ animate: !dragged });
+  check();
+}
+
+export function takeBack() {
+  if (!atPlayEnd() || !S.ply) return;
+  clearRetry();
+  setGame(withMoves(S.game, S.ply - 1), S.ply - 1);
+  render({ animate: true });
+  check();
+}
+
+/** Continue the game with the shown side line instead of the moves played after its branch. */
+export function keepLine() {
+  if (!S.play || !isExploring(S)) return;
+  const { branch, line, idx } = S.explore;
+  clearRetry();
+  setGame(withMoves(S.game, branch, line.slice(0, idx).map((m) => m.uci)), branch);
+  render();
+  check();
+}
+
+/** Evaluate the positions that have no evaluation yet, first to last, one at a time. The
+ *  newest one is searched while the player thinks, which is half of checking the next move. */
+async function check() {
+  const P = S.play;
+  if (!P || P.ctrl) return;
+  if (P.evals.length > totalPlies(S)) {
+    if (!S.liveCtrl) setEngineStatus('ready', `${ENGINE_NAME} ready`);
+    return;
+  }
+  const ctrl = new AbortController();
+  const i = P.evals.length;
+  const fen = fenAtPly(S.game, i);
+  const current = () => S.play === P && P.ctrl === ctrl;
+  P.ctrl = ctrl;
+  P.at = i;
+  try {
+    if (!S.liveCtrl) setEngineStatus('busy', 'Checking moves');
+    const eng = await engines.get('review');
+    if (!P.ready) { P.ready = true; await eng.newGame(); }
+    await bookReady;
+    const entry = await evalPosition(eng, fen, { depth: S.depth, movetime: MOVE_TIME, signal: ctrl.signal });
+    if (!current()) return;
+    P.evals[i] = entry;
+    P.ctrl = null;
+    onChecked(i);
+    check();
+  } catch (e) {
+    if (!current()) return;
+    P.ctrl = null;
+    if (e.name === 'AbortError') return;
+    console.error(e);
+    setEngineStatus('error', 'Engine error');
+    toast(`Couldn't check that move: ${errMsg(e)}`);
+  }
+}
+
+/** Position `i` was evaluated, so the move that led to it (ply i) now has its class. */
+function onChecked(i) {
+  rebuild();
+  renderReviewed();
+  const m = S.review.moves[i - 1];
+  if (m && !isExploring(S) && S.ply === i) {
+    react(m.classification, { rookieEl: rookieEl(), board: stage.board, square: m.uci.slice(2, 4) });
+  }
+}

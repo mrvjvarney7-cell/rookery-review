@@ -13,6 +13,7 @@ import { initialGameState } from './position.js';
 import { render, setTab } from './nav.js';
 import { stopLive, setEngineStatus, LOADING_TEXT } from './live.js';
 import { clearRetry } from './retry.js';
+import { stopPlay } from './playMode.js';
 import { renderPlayers, renderEvalBar } from './boardPanel.js';
 import { renderNavState, buildMoveList } from './moveList.js';
 import { renderSummary } from './summaryView.js';
@@ -30,12 +31,15 @@ export const SAMPLE_PGN = `[Event "Casual game"]
 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7
 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
 
-function showView(v) {
+/** Show the 'start' or the 'run' (review and play) screen. */
+export function showView(v) {
   $('startView').hidden = v !== 'start';
   $('runView').hidden = v !== 'run';
   $('startFoot').hidden = v !== 'start';
   $('navFoot').hidden = v !== 'run';
   $('btnNew').hidden = v !== 'run';
+  $('btnNew').textContent = S.play ? 'New game' : 'New review';
+  $('panelTitle').textContent = v === 'run' && S.play ? 'Play Through' : 'Game Review';
   if (v !== 'run') $('panelBody').classList.remove('moves-mode');
   $('panelBody').scrollTop = 0;
 }
@@ -62,7 +66,8 @@ function updateProgress(done, total, label) {
 const graphValues = () => S.review?.graph ?? S.evals.map((s) => (s ? winPct(s) : null));
 
 /** Forget the game: back to an empty per-game state, with no live search or retry. */
-function clearGame() {
+export function clearGame() {
+  stopPlay();
   stopLive();
   clearRetry();
   Object.assign(S, initialGameState(), { live: null });
@@ -132,12 +137,17 @@ export async function startReview() {
   }
 }
 
-function finishReview() {
-  setRunning(false);
+/** The review's evaluation graph with its notable moves marked. */
+export function renderGraph() {
   stage.graph.setData(graphValues());
   stage.graph.setMarkers(S.review.moves
     .map((m, i) => ({ index: i + 1, cls: m.classification }))
     .filter((m) => GRAPH_CLASSES.has(m.cls)));
+}
+
+function finishReview() {
+  setRunning(false);
+  renderGraph();
   renderSummary();
   buildMoveList();
   setTab('summary');

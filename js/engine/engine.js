@@ -267,11 +267,26 @@ export class Engine {
   }
 }
 
+/** What reviewGame needs to know about one position: {lines: [{multipv, depth, score, pv,
+ *  pvSan}] (<= 2, best first, White POV)} or, without legal moves, {lines: [], terminal:
+ *  {result, reason}, score} with score {mate: 0, winner} (checkmate) or {cp: 0} (stalemate).
+ *  Throws an AbortError when `signal` is aborted. */
+export async function evalPosition(engine, fen, { depth = 14, movetime = 5000, signal } = {}) {
+  if (signal?.aborted) throw abortError();
+  const board = new Board(fen);
+  const score = terminalScore(board);
+  if (score) {
+    const { result, reason } = board.outcome();
+    return { lines: [], terminal: { result, reason }, score };
+  }
+  const lines = await engine.analyse(fen, { depth, multipv: 2, movetime, signal });
+  if (signal?.aborted) throw abortError();
+  if (!lines.length) throw new Error(`${ENGINE_NAME} returned no analysis for ${fen}`);
+  return { lines: lines.slice(0, 2) };
+}
+
 /** Analyse every position of `game` (from parsePgn): position i = before ply i+1, position N
- *  = final. Returns evals[0..N] = {lines: [{multipv, depth, score, pv, pvSan}] (≤ 2, best
- *  first, White POV)} or, for a final position without legal moves,
- *  {lines: [], terminal: {result, reason}, score} with score {mate: 0, winner} (checkmate)
- *  or {cp: 0} (stalemate).
+ *  = final. Returns evals[0..N] as evalPosition gives them.
  *  onProgress({index, done, total, score}) after each position.
  *  Throws an AbortError when `signal` is aborted. */
 export async function runReview(engine, game, { depth = 14, onProgress, signal } = {}) {
@@ -286,22 +301,8 @@ export async function runReview(engine, game, { depth = 14, onProgress, signal }
   const evals = new Array(total);
   let done = 0;
   for (let i = total - 1; i >= 0; i--) {
-    if (signal?.aborted) throw abortError();
-    const board = new Board(fens[i]);
-    const term = terminalScore(board);
-    let entry, score;
-    if (term) {
-      const { result, reason } = board.outcome();
-      entry = { lines: [], terminal: { result, reason }, score: term };
-      score = term;
-    } else {
-      const lines = await engine.analyse(fens[i], { depth, multipv: 2, movetime: 5000, signal });
-      if (signal?.aborted) throw abortError();
-      if (!lines.length) throw new Error(`${ENGINE_NAME} returned no analysis for position ${i}`);
-      entry = { lines: lines.slice(0, 2) };
-      score = lines[0].score;
-    }
-    evals[i] = entry;
+    evals[i] = await evalPosition(engine, fens[i], { depth, signal });
+    const score = evals[i].score ?? evals[i].lines[0].score;
     done++;
     if (onProgress) {
       try { onProgress({ index: i, done, total, score }); } catch (e) { console.error(e); }

@@ -44,6 +44,17 @@ function summaryBubble() {
   return coachHtml('<span class="bh-title">Game summary</span>', body);
 }
 
+/** Play mode before the first move, or on a move still being checked. */
+function playBubble(rm) {
+  if (rm) {
+    return coachHtml(`<span class="bh-title">${esc(rm.san)}</span>`,
+      '<span class="spinner"></span> Checking this move. You can carry on playing.');
+  }
+  return coachHtml('<span class="bh-title">Play it through</span>', totalPlies(S)
+    ? 'This is where the game started.'
+    : `Make the moves for both sides on the board. I'll check each one with ${ENGINE_NAME} and tell you what it was.`);
+}
+
 function moveBubble() {
   const rm = S.review.moves[S.ply - 1];
   const cls = rm.classification;
@@ -65,6 +76,7 @@ export function renderCoach() {
   } else if (!S.review) el.innerHTML = coachHtml('<span class="bh-title">Ready when you are</span>', '');
   else if (S.retry) el.innerHTML = retryBubble();
   else if (isExploring(S)) el.innerHTML = exploringBubble();
+  else if (S.play && !S.review.moves[S.ply - 1]?.classification) el.innerHTML = playBubble(S.review.moves[S.ply - 1]);
   else if (S.ply === 0) el.innerHTML = summaryBubble();
   else el.innerHTML = moveBubble();
 }

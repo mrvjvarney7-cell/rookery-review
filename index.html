@@ -43,8 +43,9 @@
   <aside class="panel" aria-label="Game review">
     <div class="panel-head">
       <span class="panel-head-icon" id="headIcon"></span>
-      <h1>Game Review</h1>
+      <h1 id="panelTitle">Game Review</h1>
       <span class="spacer"></span>
+      <button type="button" class="btn-ghost" id="takeBackBtn" title="Take back the last move" hidden>Take back</button>
       <button type="button" class="btn-ghost" id="btnNew" hidden>New review</button>
     </div>
 
@@ -53,7 +54,7 @@
       <section class="view" id="startView">
         <div class="coach">
           <div class="coach-id" title="Rookie, your coach"><div class="coach-avatar" data-avatar></div><span class="coach-name">Rookie</span></div>
-          <div class="bubble"><p>Hi, I'm <b>Rookie</b>! Paste a game or load one by username, and I'll review every move with <b data-engine-name>Rookery2</b>, right here in your browser.</p></div>
+          <div class="bubble"><p>Hi, I'm <b>Rookie</b>! Paste a game, load one by username or play the moves yourself, and I'll review every move with <b data-engine-name>Rookery2</b>, right here in your browser.</p></div>
         </div>
 
         <div class="field">
@@ -143,6 +144,7 @@
     <div class="panel-foot">
       <div id="startFoot">
         <button type="button" class="btn-primary btn-big" id="startBtn">Start Review</button>
+        <button type="button" class="btn-secondary btn-play" id="playBtn" title="Make the moves yourself, starting from the FEN above if there is one">Play moves yourself</button>
       </div>
       <div class="nav-row" id="navFoot" hidden>
         <button type="button" class="icon-btn" id="btnFlip" title="Flip board (F)"></button>

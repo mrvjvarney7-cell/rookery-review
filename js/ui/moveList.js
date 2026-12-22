@@ -6,20 +6,22 @@ import { icon, uiIcon, CLASS_COLORS } from '../look/icons.js';
 import { numberedLine } from '../chess/words.js';
 import { S } from './state.js';
 import { isExploring, totalPlies, cursorPly, fenAtPly } from './position.js';
+import { atPlayEnd } from './playMode.js';
 import { $, esc } from './dom.js';
 
 function moveCell(m) {
   if (!m) return '';
   const cls = S.review?.moves[m.ply - 1].classification;
   let ico = '', extra = '', color = '';
-  if (NOTABLE_CLASSES.has(cls)) { ico = icon(cls, 18); color = ` style="color:${CLASS_COLORS[cls]}"`; }
+  if (S.play && !cls) ico = '<span class="spinner" title="Being checked"></span>';
+  else if (NOTABLE_CLASSES.has(cls)) { ico = icon(cls, 18); color = ` style="color:${CLASS_COLORS[cls]}"`; }
   else if (cls === 'book') { ico = icon('book', 18); extra = ' book'; }
   return `<button type="button" class="mcell${extra}" data-ply="${m.ply}"><span class="mico">${ico}</span><span class="msan"${color}>${esc(m.san)}</span></button>`;
 }
 
 export function buildMoveList() {
   const el = $('moveList');
-  if (!S.game.moves.length) { el.innerHTML = '<div class="empty">No moves in this game.</div>'; return; }
+  if (!S.game.moves.length) { el.innerHTML = `<div class="empty">${S.play ? 'The moves you play appear here.' : 'No moves in this game.'}</div>`; return; }
   const rows = [];
   for (const m of S.game.moves) {
     if (m.color === 'w' || !rows.length) rows.push({ num: parseInt(m.fenBefore.split(' ')[5], 10), w: null, b: null });
@@ -71,7 +73,8 @@ export function renderVariation() {
     `${num ? `<span class="vnum">${num}</span>` : ''}<button type="button" class="vmove${i === ex.idx - 1 ? ' active' : ''}" data-vidx="${i + 1}">${esc(san)}</button>`).join('');
   el.hidden = false;
   el.innerHTML = `<div class="variation-head"><span>Exploring a variation</span>`
-    + `<button type="button" class="btn-secondary btn-small" data-act="back">${uiIcon('back', 14)} Back to game</button></div>`
+    + `<span class="variation-acts">${S.play ? '<button type="button" class="btn-secondary btn-small" data-act="keep" title="Replace the moves after this point with this line">Continue from here</button>' : ''}`
+    + `<button type="button" class="btn-secondary btn-small" data-act="back">${uiIcon('back', 14)} Back to game</button></span></div>`
     + `<div class="variation-moves">${moves}</div>`;
 }
 
@@ -85,6 +88,8 @@ export function renderNavState() {
   $('btnPrev').disabled = off || atStart;
   $('btnNext').disabled = off || atEnd;
   $('btnLast').disabled = off || (!exploring && S.ply >= n);
+  $('takeBackBtn').hidden = !S.play;
+  $('takeBackBtn').disabled = !atPlayEnd() || !n;
   for (const [id, on] of [['btnBest', S.showBest], ['btnLines', S.showLines]]) {
     $(id).classList.toggle('on', on);
     $(id).setAttribute('aria-pressed', String(on));

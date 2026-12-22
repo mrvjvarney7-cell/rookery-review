@@ -2,6 +2,7 @@
 //
 //   const board = new BoardView(el, { onMove(move, {dragged}) {}, pieceSet: 'cburnett' });
 //   board.setPosition(fen, { lastMove: {from, to}, badge: {square, cls}, animate, check });
+//   board.setBadge({square, cls} | null);         // the shown move's class, on its own
 //   board.setArrows([{from, to, color, opacity}]);
 //   board.setLegal(moves | null);   // [{from, to, promotion, uci, san, ...}] for the side to move
 //   board.setOrientation('white' | 'black');
@@ -171,6 +172,12 @@ export class BoardView {
     }
     this._applySquareClasses();
     this._renderHints();
+    this._renderBadge();
+  }
+
+  /** Change only the badge, leaving a piece being dragged or selected alone. */
+  setBadge(badge) {
+    this.badge = badge;
     this._renderBadge();
   }
 
