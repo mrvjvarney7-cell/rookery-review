@@ -1,56 +1,50 @@
 // icons.js - classification badges, UI icons, logo and coach avatar (all original SVG).
 
 export const CLASS_COLORS = {
-  brilliant: '#26c2a3', great: '#5c8bb0', best: '#81b64c', excellent: '#96bc4b',
-  good: '#95b776', book: '#a88865', inaccuracy: '#f7c631', mistake: '#ffa459',
-  miss: '#ff7769', blunder: '#fa412d', forced: '#97af8b',
+  brilliant: '#c08cff', great: '#5cc4f2', best: '#4fc98a', excellent: '#8fd3a8',
+  good: '#b7cdb4', book: '#cbb596', inaccuracy: '#f0d95c', mistake: '#f79a5b',
+  miss: '#f28bb4', blunder: '#ff6470', forced: '#aaa5b8',
 };
 
 /** A class colour made readable as text: on the dark panels, or on Rookie's white bubble. */
 export const classText = (cls) => `color-mix(in srgb, ${CLASS_COLORS[cls]} 75%, #fff)`;
 export const classTextOnWhite = (cls) => `color-mix(in srgb, ${CLASS_COLORS[cls]} 48%, #000)`;
 
+/** The site's own names for the classes (the keys are internal). */
 export const CLASS_LABELS = {
-  brilliant: 'Brilliant', great: 'Great', best: 'Best', excellent: 'Excellent',
-  good: 'Good', book: 'Book', inaccuracy: 'Inaccuracy', mistake: 'Mistake',
-  miss: 'Miss', blunder: 'Blunder', forced: 'Forced',
+  brilliant: 'Stunner', great: 'Sharp', best: 'Top move', excellent: 'Strong',
+  good: 'Solid', book: 'Theory', inaccuracy: 'Inaccuracy', mistake: 'Mistake',
+  miss: 'Missed chance', blunder: 'Blunder', forced: 'Only move',
 };
 
-function star(cx, cy, ro, ri) {
-  const pts = [];
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const r = i % 2 ? ri : ro;
-    pts.push(`${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`);
-  }
-  return `<polygon points="${pts.join(' ')}" fill="#fff" stroke="#fff" stroke-width=".6" stroke-linejoin="round"/>`;
-}
+const INK = '#1c1626';
+const line = (d, w = 2.2) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const solid = (d) => `<path d="${d}" fill="${INK}" fill-rule="evenodd"/>`;
 
-function text(t, size = 11, dx = 0) {
-  return `<text x="${10 + dx}" y="${10 + size * 0.36}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="${size}" letter-spacing="-0.6" fill="#fff">${t}</text>`;
-}
-
+// Up is good, down is bad, and two chevrons mean more than one.
 const GLYPHS = {
-  brilliant: () => text('!!', 11, 0.3),
-  great: () => text('!', 12),
-  best: () => star(10, 10.4, 6.2, 2.7),
-  excellent: () => '<path d="M5.4 9.2h2.4v6.3H5.4z M8.7 15.5h5.1c.8 0 1.4-.5 1.6-1.3l.9-3.6c.2-.9-.4-1.7-1.3-1.7h-3.1l.5-2.4c.2-1-.5-1.9-1.4-1.9l-2.3 4.2z" fill="#fff"/>',
-  good: () => '<path d="M5.6 10.4l3 3 5.8-6.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
-  book: () => '<path d="M4.3 6.4c2-.6 4-.4 5.3.8v8.1c-1.4-1-3.3-1.2-5.3-.7z M15.7 6.4c-2-.6-4-.4-5.3.8v8.1c1.4-1 3.3-1.2 5.3-.7z" fill="#fff"/>',
-  inaccuracy: () => text('?!', 10.5, 0.2),
-  mistake: () => text('?', 12.5),
-  miss: () => '<path d="M6.6 6.6l6.8 6.8M13.4 6.6l-6.8 6.8" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>',
-  blunder: () => text('??', 10.5, 0.2),
-  forced: () => '<path d="M5 10h8.4M10.2 6.6l3.6 3.4-3.6 3.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  brilliant: () => solid('M6.9 7.6h6.2l2.5 3.1L10 17l-5.6-6.3z') + '<path d="M4.8 10.7h10.4M8 10.7l2 5.4 2-5.4" fill="none" stroke="#c08cff" stroke-width=".9"/>',
+  great: () => solid('M11.6 6.6L5.6 12.6h3.6l-1 4.8 6.2-6.4h-3.7z'),
+  best: () => solid('M4.6 8.6l3 2.5L10 7.2l2.4 3.9 3-2.5-1.1 7.2H5.7z'),
+  excellent: () => line('M6 11.2L10 7.6l4 3.6M6 15.8l4-3.6 4 3.6'),
+  good: () => line('M5.8 13.8L10 9.8l4.2 4', 2.5),
+  book: () => solid('M6.6 7h6.8v9.8L10 14l-3.4 2.8z'),
+  inaccuracy: () => line('M5 13c1.6-3 3.4-3 5-1.2s3.4 1.8 5-1.2', 2.3),
+  mistake: () => line('M5.8 10L10 14l4.2-4', 2.5),
+  miss: () => `<circle cx="8.7" cy="12.9" r="3.3" fill="none" stroke="${INK}" stroke-width="1.9"/><circle cx="14" cy="8.4" r="1.7" fill="${INK}"/>`,
+  blunder: () => line('M6 8l4 3.6L14 8M6 12.6l4 3.6 4-3.6'),
+  forced: () => solid('M5.8 11h8.4v5.6H5.8z') + line('M7.6 11V9.6a2.4 2.4 0 0 1 4.8 0V11', 1.6),
 };
 
-/** Round classification badge as an SVG string. */
+// The badge is the top of a rook: three battlements over a rounded wall.
+const TOWER = 'M1.8 3.4a1 1 0 0 1 1-1h2.4a.8.8 0 0 1 .8.8v1.4h2V3.2a.8.8 0 0 1 .8-.8h2.4a.8.8 0 0 1 .8.8v1.4h2V3.2a.8.8 0 0 1 .8-.8h2.4a1 1 0 0 1 1 1V14.4A4.6 4.6 0 0 1 13.6 19H6.4a4.6 4.6 0 0 1-4.6-4.6z';
+
+/** Move badge as an SVG string. */
 export function icon(cls, size = 20) {
   const color = CLASS_COLORS[cls];
   if (!color) return '';
   return `<svg class="cls-icon" width="${size}" height="${size}" viewBox="0 0 20 20" aria-label="${CLASS_LABELS[cls]}" role="img">`
-    + `<circle cx="10" cy="10.9" r="9" fill="rgba(0,0,0,.3)"/>`
-    + `<circle cx="10" cy="10" r="9" fill="${color}"/>${GLYPHS[cls]()}</svg>`;
+    + `<path d="${TOWER}" fill="${color}" stroke="rgba(0,0,0,.35)" stroke-width=".7"/>${GLYPHS[cls]()}</svg>`;
 }
 
 const UI = {
@@ -172,25 +166,25 @@ function rookPiece() {
 
 let svgN = 0;
 
-/** Rookery Review logo: Rookie perched on a rook, in a green badge. */
+/** Rookery Review logo: Rookie perched on a rook, in a gold badge. */
 export function logoSvg(size = 32) {
   const n = ++svgN;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 400 400" aria-hidden="true">`
-    + `<defs><radialGradient id="rkBg${n}" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#93c75c"/>`
-    + `<stop offset="1" stop-color="#6f9f40"/></radialGradient><clipPath id="rkBadge${n}"><circle cx="200" cy="200" r="186"/></clipPath></defs>`
-    + `<circle cx="200" cy="200" r="198" fill="#3f6a2a"/><circle cx="200" cy="200" r="186" fill="url(#rkBg${n})"/>`
+    + `<defs><radialGradient id="rkBg${n}" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#f4c765"/>`
+    + `<stop offset="1" stop-color="#cf8f2a"/></radialGradient><clipPath id="rkBadge${n}"><circle cx="200" cy="200" r="186"/></clipPath></defs>`
+    + `<circle cx="200" cy="200" r="198" fill="#7a5216"/><circle cx="200" cy="200" r="186" fill="url(#rkBg${n})"/>`
     + `<g clip-path="url(#rkBadge${n})"><g transform="translate(0 15)">${rookPiece()}</g></g>`
     + `<g transform="translate(85 -8) scale(1.15)">${rookieBird(`L${n}`)}</g></svg>`;
 }
 
-/** Coach avatar: Rookie, head and shoulders, in a green circle. Carries the reaction faces. */
+/** Coach avatar: Rookie, head and shoulders, in a gold circle. Carries the reaction faces. */
 export function coachSvg(size = 56) {
   const n = ++svgN;
   return `<svg width="${size}" height="${size}" viewBox="36 8 160 160" aria-hidden="true">`
     + `<defs><clipPath id="coachClip${n}"><circle cx="116" cy="88" r="80"/></clipPath></defs>`
     + `<g clip-path="url(#coachClip${n})">`
-    + `<rect class="rk-rim" x="36" y="8" width="160" height="160" fill="#4e7837"/>`
-    + `<circle class="rk-bg" cx="116" cy="88" r="75" fill="#81b64c"/>`
+    + `<rect class="rk-rim" x="36" y="8" width="160" height="160" fill="#a8741e"/>`
+    + `<circle class="rk-bg" cx="116" cy="88" r="75" fill="#e9b04a"/>`
     + rookieBird(`C${n}`, true)
     + `</g></svg>`;
 }

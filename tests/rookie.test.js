@@ -40,7 +40,7 @@ test('rookie: notes pick the biggest slip, best moment, turning point, tips', ()
   const slip = moments[1];
   assert(slip.retry, 'slip can be retried');
   assert(slip.text.startsWith("Bob's biggest slip: 4… g5, a blunder.") && slip.text.includes('from 34% to 10%'), slip.text);
-  assert(moments[2].text.startsWith("Ann's best moment: 4. Qh5, a brilliant move."), moments[2].text);
+  assert(moments[2].text.startsWith("Ann's best moment: 4. Qh5, a stunner."), moments[2].text);
   assert(moments[0].text.includes('White took the lead and kept it'), moments[0].text);
   assertEqual(nextRetryPly(moves, 0, 'b'), 2);
   assertEqual(nextRetryPly(moves, 2, 'b'), 4);

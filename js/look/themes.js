@@ -8,7 +8,7 @@ import { PIECE_SETS, DEFAULT_SET, pieceUrl, preloadSet } from './pieces.js';
 import { getSettings, setSettings, SETTING_DEFAULTS } from './settings.js';
 
 export const BOARD_THEMES = {
-  green:    { name: 'Green',    light: '#ebecd0', dark: '#739552', hl: 'rgba(255, 255, 51, .5)' },
+  plum:     { name: 'Plum',     light: '#efe6d8', dark: '#8c7096', hl: 'rgba(240, 176, 48, .55)' },
   brown:    { name: 'Brown',    light: '#f0d9b5', dark: '#b58863', hl: 'rgba(205, 210, 106, .75)' },
   walnut:   { name: 'Walnut',   light: '#e6c99f', dark: '#8b5a3c', hl: 'rgba(222, 214, 92, .7)' },
   blue:     { name: 'Blue',     light: '#dee3e6', dark: '#8ca2ad', hl: 'rgba(155, 199, 0, .45)' },
@@ -16,12 +16,12 @@ export const BOARD_THEMES = {
   purple:   { name: 'Purple',   light: '#e8e1f3', dark: '#8877b7', hl: 'rgba(255, 228, 92, .55)' },
   coral:    { name: 'Coral',    light: '#f3e4d4', dark: '#d1806b', hl: 'rgba(255, 236, 120, .6)' },
   slate:    { name: 'Slate',    light: '#d9dde1', dark: '#7d8796', hl: 'rgba(255, 236, 90, .5)' },
-  night:    { name: 'Night',    light: '#9fa8b4', dark: '#4a5568', hl: 'rgba(129, 182, 76, .6)' },
+  night:    { name: 'Night',    light: '#9fa8b4', dark: '#4a5568', hl: 'rgba(227, 166, 59, .55)' },
   tourney:  { name: 'Tournament', light: '#f4f1e8', dark: '#3f7a54', hl: 'rgba(255, 255, 80, .45)' },
 };
 
 export const APP_THEMES = {
-  dark:     { name: 'Dark',     bg: '#302e2b', panel: '#262522', panel2: '#1f1e1c', panel3: '#3a3835' },
+  dark:     { name: 'Plum',     bg: '#26222f', panel: '#1d1a25', panel2: '#15131b', panel3: '#37324a' },
   midnight: { name: 'Midnight', bg: '#1c2130', panel: '#161a26', panel2: '#11141d', panel3: '#283043' },
   graphite: { name: 'Graphite', bg: '#2a2a2a', panel: '#202020', panel2: '#191919', panel3: '#353535' },
   forest:   { name: 'Forest',   bg: '#1f2a22', panel: '#18211b', panel2: '#131a15', panel3: '#2a382e' },
@@ -43,7 +43,7 @@ export const inkOn = (hex) => (luminance(hex) > 0.179 ? '#000' : '#fff');
 /** Colours of the chosen board and app theme, and the piece set for `onPieceSet`. */
 function applyTheme(s, onPieceSet) {
   const root = document.documentElement.style;
-  const b = BOARD_THEMES[s.board] || BOARD_THEMES.green;
+  const b = BOARD_THEMES[s.board] || BOARD_THEMES.plum;
   root.setProperty('--light-sq', b.light);
   root.setProperty('--dark-sq', b.dark);
   root.setProperty('--hl', b.hl);

@@ -288,7 +288,7 @@ export class BoardView {
     svg.innerHTML = html;
   }
 
-  _arrowSvg({ from, to, color = '#81b64c', opacity = 0.8, width = 0.2 }) {
+  _arrowSvg({ from, to, color = '#4fc98a', opacity = 0.8, width = 0.2 }) {
     const [c1, r1] = this._colRow(from), [c2, r2] = this._colRow(to);
     const x1 = c1 + 0.5, y1 = r1 + 0.5, x2 = c2 + 0.5, y2 = r2 + 0.5;
     const dx = c2 - c1, dy = r2 - r1;

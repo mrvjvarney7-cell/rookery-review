@@ -25,12 +25,12 @@ export const GRAPH_CLASSES = new Set(['brilliant', 'great', 'miss', 'mistake', '
 /** Moves for which the engine's alternative is not worth showing (no arrow, no best line). */
 export const NO_BETTER_MOVE = new Set(['best', 'book', 'forced', 'brilliant', 'great']);
 
-/** "Nf3 is brilliant", "Nf3 is a mistake". */
+/** "Nf3 is a stunner", "Nf3 is a mistake". */
 export const CLASS_PHRASE = {
-  brilliant: 'is brilliant', great: 'is a great move', best: 'is best', excellent: 'is excellent',
-  good: 'is good', book: 'is a book move', inaccuracy: 'is an inaccuracy', mistake: 'is a mistake',
-  miss: 'is a miss', blunder: 'is a blunder', forced: 'is forced',
+  brilliant: 'is a stunner', great: 'is a sharp find', best: 'is the top move', excellent: 'is a strong move',
+  good: 'is a solid move', book: 'is theory', inaccuracy: 'is an inaccuracy', mistake: 'is a mistake',
+  miss: 'is a missed chance', blunder: 'is a blunder', forced: 'is the only move',
 };
 
 /** The error classes as a noun: "13. Nxe5, a blunder". */
-export const ERROR_NAME = { inaccuracy: 'an inaccuracy', mistake: 'a mistake', miss: 'a missed win', blunder: 'a blunder' };
+export const ERROR_NAME = { inaccuracy: 'an inaccuracy', mistake: 'a mistake', miss: 'a missed chance', blunder: 'a blunder' };

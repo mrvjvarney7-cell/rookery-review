@@ -1,6 +1,8 @@
 import { test, assert } from './harness.js';
 import { BOARD_THEMES } from '../js/look/themes.js';
 import { SETTING_DEFAULTS } from '../js/look/settings.js';
+import { CLASS_LABELS, CLASS_COLORS, icon } from '../js/look/icons.js';
+import { CLASSES, CLASS_PHRASE } from '../js/review/classes.js';
 
 const PAGES = ['index.html', 'credits.html', 'privacy.html', 'terms.html'];
 const load = async (page) => new DOMParser().parseFromString(
@@ -29,4 +31,10 @@ test('pages: the privacy page names what the site saves', async () => {
   for (const key of ['rookery-review-theme', 'rookery-review-sound']) assert(text.includes(key), key);
   assert(Object.keys(SETTING_DEFAULTS).join() === 'board,set,app,reactions,sound,shortcuts', 'a new setting: update privacy.html');
   assert(Object.keys(BOARD_THEMES).length > 0);
+});
+
+test('look: the default board exists, and every move class has a label, phrase and its own badge', () => {
+  assert(BOARD_THEMES[SETTING_DEFAULTS.board], 'default board');
+  for (const c of CLASSES) assert(CLASS_LABELS[c] && CLASS_PHRASE[c] && icon(c).includes(CLASS_COLORS[c]), c);
+  assert(new Set(CLASSES.map((c) => icon(c))).size === CLASSES.length, 'badges differ');
 });

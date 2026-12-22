@@ -7,7 +7,7 @@
 
 import { CLASS_COLORS } from './icons.js';
 
-const DARK = '#3a3835';
+const DARK = '#37314a';
 const LIGHT = '#eeedeb';
 const MID = 'rgba(140,138,135,.55)';
 
@@ -153,14 +153,14 @@ export class EvalGraph {
     // hover line
     if (this.hover != null && this.hover !== this.cursor) {
       const x = Math.round(this._x(this.hover, w)) + 0.5;
-      ctx.strokeStyle = 'rgba(129,182,76,.55)';
+      ctx.strokeStyle = 'rgba(227,166,59,.6)';
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
     }
 
     // cursor
     if (this.cursor != null && n) {
       const x = Math.round(this._x(Math.min(this.cursor, n - 1), w)) + 0.5;
-      ctx.strokeStyle = '#81b64c';
+      ctx.strokeStyle = '#e3a63b';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
     }
@@ -186,7 +186,7 @@ export class EvalGraph {
       if (!this.markers.some((m) => m.index === this.cursor)) {
         ctx.beginPath();
         ctx.arc(x, y, 3.4, 0, Math.PI * 2);
-        ctx.fillStyle = '#81b64c';
+        ctx.fillStyle = '#e3a63b';
         ctx.fill();
         ctx.lineWidth = 1.2;
         ctx.strokeStyle = 'rgba(20,20,20,.75)';

@@ -39,7 +39,7 @@ function keyMoments(rm, graph, game, names) {
     const shine = idx.find((i) => rm[i].classification === 'brilliant') ?? idx.find((i) => rm[i].classification === 'great');
     if (shine !== undefined) {
       moments.push({ ply: shine + 1, color: c, kind: 'shine', cls: rm[shine].classification,
-        text: `${names[c]}'s best moment: ${label(shine)}, a ${rm[shine].classification} move.` });
+        text: `${names[c]}'s best moment: ${label(shine)}, ${rm[shine].classification === 'brilliant' ? 'a stunner' : 'a sharp find'}.` });
     }
   }
   // Turning point: the move after which the eventual leader stayed ahead for good.

@@ -9,7 +9,7 @@ import { currentFen, isExploring, scoreAt, terminalAt, playerInfo } from './posi
 import { retryInProgress } from './retry.js';
 import { $, esc } from './dom.js';
 
-const BEST_ARROW = { color: '#81b64c', opacity: 0.8 };
+const BEST_ARROW = { color: '#4fc98a', opacity: 0.8 };
 const HOVER_ARROW = { color: '#4f9fdc', opacity: 0.75 };
 const uciArrow = (uci) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
 

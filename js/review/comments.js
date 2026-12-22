@@ -1,6 +1,6 @@
 // comments.js - Rookie's one-line comment on each reviewed move.
 //
-//   moveComment(record, ctx, move, nextEval) -> 'Nf3 is the best move, keeping the balance.'
+//   moveComment(record, ctx, move, nextEval) -> 'Nf3 is the top move, keeping the balance.'
 //
 // `record` is the ReviewMove (analysis.js), `ctx` the facts its classification used
 // ({ma, mb, bestMate, afterMate, flag, opp}), `move` the game move and `nextEval` the
@@ -77,23 +77,23 @@ function brilliantComment(r, c, mv, seed) {
   if (left && left.sq !== mv.to) {   // a threat ignored: the piece offered isn't the one that moved
     const piece = `${PIECE_NAME[left.type]} on ${left.sq}`;
     return pick([
-      `${r.san}!! is brilliant: it leaves the ${piece} to be taken, and the sacrifice ${tail}.`,
-      `${r.san}!! is brilliant. Ignoring the threat to the ${piece} ${tail}.`,
+      `${r.san}!! is a stunner: it leaves the ${piece} to be taken, and the sacrifice ${tail}.`,
+      `${r.san}!! is a stunner. Ignoring the threat to the ${piece} ${tail}.`,
     ], seed);
   }
   return pick([
-    `${r.san}!! is brilliant: the ${what} sacrifice ${tail}.`,
-    `${r.san}!! — a brilliant ${what} sacrifice that ${tail}.`,
-    `${r.san}!! is brilliant. Giving up the ${what} ${tail}.`,
+    `${r.san}!! is a stunner: the ${what} sacrifice ${tail}.`,
+    `${r.san}!! — a stunning ${what} sacrifice that ${tail}.`,
+    `${r.san}!! is a stunner. Giving up the ${what} ${tail}.`,
   ], seed);
 }
 
 function bestComment(r, c, mv, seed) {
   const san = r.san;
   if (c.flag === 'mate') return pick([`${san} is checkmate!`, `${san} delivers checkmate.`, `${san} — checkmate. Well played!`], seed);
-  if (c.afterMate !== null && c.afterMate > 0) return pick([`${san} is the best move, with mate in ${c.afterMate} to follow.`, `${san} is best — mate in ${c.afterMate} is coming.`], seed);
-  if (san.includes('x') && gainOf(mv.fenBefore, mv.uci) >= 2) return pick([`${san} is the best move, winning material.`, `${san} is best and wins material.`], seed);
-  return pick([`${san} is the best move, ${keepPhrase(c.ma, seed)}.`, `${san} is best, ${keepPhrase(c.ma, seed + 1)}.`, `${san} is the engine's top choice, ${keepPhrase(c.ma, seed + 2)}.`], seed);
+  if (c.afterMate !== null && c.afterMate > 0) return pick([`${san} is the top move, with mate in ${c.afterMate} to follow.`, `${san} is the engine's first choice — mate in ${c.afterMate} is coming.`], seed);
+  if (san.includes('x') && gainOf(mv.fenBefore, mv.uci) >= 2) return pick([`${san} is the top move, winning material.`, `${san} is the engine's first choice and wins material.`], seed);
+  return pick([`${san} is the top move, ${keepPhrase(c.ma, seed)}.`, `${san} is just what the engine wanted, ${keepPhrase(c.ma, seed + 1)}.`, `${san} is the engine's top choice, ${keepPhrase(c.ma, seed + 2)}.`], seed);
 }
 
 function missComment(r, c, mv, seed) {
@@ -104,8 +104,8 @@ function missComment(r, c, mv, seed) {
   if (!best) return `${san} lets ${Opp}'s mistake go unpunished.`;
   return r.bestUci && gainOf(mv.fenBefore, r.bestUci) >= 2
     ? pick([`${san} misses the chance to win material. ${best} would have punished ${Opp}'s mistake.`,
-      `${san} is a miss — ${best} wins material after ${Opp}'s error.`], seed)
-    : pick([`${san} is a miss. ${best} would have punished ${Opp}'s mistake.`,
+      `${san} is a missed chance — ${best} wins material after ${Opp}'s error.`], seed)
+    : pick([`${san} is a missed chance. ${best} would have punished ${Opp}'s mistake.`,
       `${san} lets ${Opp} off the hook — ${best} was the way to cash in.`], seed);
 }
 
@@ -130,24 +130,24 @@ export function moveComment(r, c, mv, nextEval) {
   switch (r.classification) {
     case 'book':
       return r.opening
-        ? pick([`This is a book move. ${r.opening}.`, `${san} is a book move — ${r.opening}.`, `${san} is theory: ${r.opening}.`], seed)
-        : `${san} is a book move.`;
+        ? pick([`This is opening theory. ${r.opening}.`, `${san} is still theory — ${r.opening}.`, `${san} is theory: ${r.opening}.`], seed)
+        : `${san} is opening theory.`;
     case 'forced':
       return pick([`${san} was the only legal move.`, `${san} was forced — there was nothing else.`], seed);
     case 'brilliant': return brilliantComment(r, c, mv, seed);
     case 'great': {
       const what = c.ma >= 90 ? 'wins' : c.ma >= 65 ? 'keeps the advantage' : c.ma > 35 ? 'holds the balance' : 'keeps the game going';
-      return pick([`${san}! is a great move — the only one that ${what}.`, `${san}! Great find: it is the only move that ${what}.`], seed);
+      return pick([`${san}! is a sharp find — the only one that ${what}.`, `${san}! Sharply spotted: it is the only move that ${what}.`], seed);
     }
     case 'best': return bestComment(r, c, mv, seed);
     case 'excellent':
       return best
-        ? pick([`${san} is excellent. ${best} was slightly more precise.`, `${san} is an excellent move; ${best} was only a touch better.`, `${san} is excellent, ${keepPhrase(c.ma, seed)}.`], seed)
-        : `${san} is an excellent move.`;
+        ? pick([`${san} is strong. ${best} was slightly more precise.`, `${san} is a strong move; ${best} was only a touch better.`, `${san} is strong, ${keepPhrase(c.ma, seed)}.`], seed)
+        : `${san} is a strong move.`;
     case 'good':
       return best
-        ? pick([`${san} is good, but ${best} was stronger.`, `${san} is a decent move. ${best} was better.`, `${san} is fine, though ${best} was more accurate.`], seed)
-        : `${san} is a good move.`;
+        ? pick([`${san} is solid, but ${best} was stronger.`, `${san} is a decent move. ${best} was better.`, `${san} is fine, though ${best} was more accurate.`], seed)
+        : `${san} is a solid move.`;
     case 'inaccuracy': case 'mistake': case 'blunder': return errorComment(r, c, mv, nextEval, seed);
     case 'miss': return missComment(r, c, mv, seed);
     default: return `${san}.`;

@@ -1,8 +1,8 @@
 # Rookery Review
 
 Chess game review in the browser with Rookery2 (WebAssembly). Paste a PGN or load
-recent games by Chess.com / Lichess username, and every move is classified (Brilliant,
-Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder), with accuracy,
+recent games by Chess.com / Lichess username, and every move is classified (Stunner,
+Sharp, Top move, Strong, Solid, Theory, Inaccuracy, Mistake, Missed chance, Blunder), with accuracy,
 an estimated game rating, an eval graph and live engine lines. Rookie the rook coaches: it
 writes notes on each game, lets you retry your mistakes, and its Explain tab gives
 plain-English reasons for the evaluation.
