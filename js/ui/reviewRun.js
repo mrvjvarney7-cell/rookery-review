@@ -111,12 +111,12 @@ export async function startReview({ tv = false } = {}) {
   render();
 
   try {
-    const eng = await engines.get('review');
+    const team = await engines.team();
     if (S.reviewCtrl !== ctrl) return;
     setEngineStatus('busy', 'Reviewing game');
     updateProgress(0, S.evals.length);
     $('progressSub').textContent = `Depth ${depth} · ${ENGINE_NAME}`;
-    const evals = await runReview(eng, game, {
+    const evals = await runReview(team, game, {
       depth,
       signal: ctrl.signal,
       onProgress: (ev) => {
@@ -128,8 +128,10 @@ export async function startReview({ tv = false } = {}) {
       },
     });
     if (S.reviewCtrl !== ctrl) return;
+    engines.disband();
     $('progressText').textContent = 'Classifying moves…';
     await bookReady;
+    const eng = await engines.get('review');     // a new one if it stopped and the helpers finished
     if (S.reviewCtrl !== ctrl) return;
     const review = await reviewWithSecondLooks(eng, game, evals, {
       depth,
@@ -147,6 +149,7 @@ export async function startReview({ tv = false } = {}) {
     setEngineStatus('ready', `${ENGINE_NAME} ready`);
   } catch (e) {
     if (S.reviewCtrl !== ctrl) return;
+    engines.disband();
     S.reviewCtrl = null;
     setRunning(false);
     if (e.name === 'AbortError') return;
@@ -176,7 +179,7 @@ function finishReview() {
 
 /** Stop a running review (if any) and go back to the start screen. */
 export function resetToStart() {
-  if (S.reviewCtrl) { S.reviewCtrl.abort(); S.reviewCtrl = null; setRunning(false); }
+  if (S.reviewCtrl) { S.reviewCtrl.abort(); S.reviewCtrl = null; engines.disband(); setRunning(false); }
   clearGame();
   showView('start');
   stage.graph.setData([]);

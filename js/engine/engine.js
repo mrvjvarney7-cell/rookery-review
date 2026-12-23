@@ -3,7 +3,7 @@
 //   const eng = new Engine();
 //   await eng.init();
 //   const lines = await eng.analyse(fen, {depth: 18, multipv: 3, onInfo, signal});
-//   const evals = await runReview(eng, game, {depth: 14, onProgress, signal});
+//   const evals = await runReview([eng], game, {depth: 14, onProgress, signal});
 //
 // Scores leaving this module are White's point of view (score.js), in centipawns on the
 // scale the page expects (CP_SCALE).
@@ -79,7 +79,8 @@ export function toWhitePov(score, stm) {
 const pageScale = (score) => ('cp' in score ? { cp: Math.round(score.cp * CP_SCALE) || 0 } : score);
 
 export class Engine {
-  constructor() {
+  constructor({ hashMb = HASH_MB } = {}) {
+    this._hashMb = hashMb;
     this._worker = null;
     this._handlers = new Set();
     this._chain = Promise.resolve();
@@ -113,7 +114,7 @@ export class Engine {
     worker.postMessage(module);
     this._send('uci');
     await this._waitFor((l) => l === 'uciok', 60000);
-    this._send(`setoption name Hash value ${HASH_MB}`);
+    this._send(`setoption name Hash value ${this._hashMb}`);
     await this._ready();
   }
 
@@ -285,28 +286,59 @@ export async function evalPosition(engine, fen, { depth = 14, movetime = 5000, s
   return { lines: lines.slice(0, 2) };
 }
 
-/** Analyse every position of `game` (from parsePgn): position i = before ply i+1, position N
- *  = final. Returns evals[0..N] as evalPosition gives them.
- *  onProgress({index, done, total, score}) after each position.
+/** The positions 0..total-1 in stretches of neighbours, the last stretch first. One engine
+ *  gets the whole game as one stretch. Several get `perEngine` stretches each on average, so
+ *  that an engine whose stretch was easy has more to do. */
+function stretches(total, engineCount, perEngine) {
+  const count = Math.min(total, engineCount === 1 ? 1 : engineCount * perEngine);
+  return Array.from({ length: count }, (_, k) => ({
+    from: Math.floor((total * (count - 1 - k)) / count),
+    to: Math.floor((total * (count - k)) / count) - 1,
+  }));
+}
+
+/** Analyse every position of `game` (from parsePgn), sharing them between `engines`: position
+ *  i = before ply i+1, position N = final. Returns evals[0..N] as evalPosition gives them.
+ *  onProgress({index, done, total, score}) after each position, in no fixed order when there
+ *  are several engines.
+ *  An engine that fails hands its work to the others; the review fails with the last one.
  *  Throws an AbortError when `signal` is aborted. */
-export async function runReview(engine, game, { depth = 14, onProgress, signal } = {}) {
-  await engine.init();
-  if (signal?.aborted) throw abortError();
-  await engine.newGame();
+export async function runReview(engines, game, { depth = 14, onProgress, signal, perEngine = 2 } = {}) {
   const fens = [game.startFen, ...game.moves.map((m) => m.fenAfter)];
   const total = fens.length;
-  // Analyse from the final position backwards, keeping the hash table between positions:
-  // what the engine learns about later positions (deep tactics, promotions) is then reused
-  // when it searches the earlier positions that lead to them.
+  const todo = stretches(total, engines.length, perEngine);
   const evals = new Array(total);
-  let done = 0;
-  for (let i = total - 1; i >= 0; i--) {
-    evals[i] = await evalPosition(engine, fens[i], { depth, signal });
-    const score = evals[i].score ?? evals[i].lines[0].score;
-    done++;
-    if (onProgress) {
-      try { onProgress({ index: i, done, total, score }); } catch (e) { console.error(e); }
+  let done = 0, working = engines.length;
+
+  // Each stretch is analysed from its final position backwards, keeping the hash table between
+  // positions: what the engine learns about later positions (deep tactics, promotions) is then
+  // reused when it searches the earlier positions that lead to them.
+  async function work(engine) {
+    let part = null, i = -1;
+    try {
+      await engine.newGame();
+      while ((part = todo.shift())) {
+        for (i = part.to; i >= part.from; i--) {
+          evals[i] = await evalPosition(engine, fens[i], { depth, signal });
+          const score = evals[i].score ?? evals[i].lines[0].score;
+          done++;
+          if (onProgress) {
+            try { onProgress({ index: i, done, total, score }); } catch (e) { console.error(e); }
+          }
+        }
+      }
+    } catch (e) {
+      working--;
+      if (signal?.aborted) throw abortError();
+      if (!working) throw e;
+      if (part) todo.unshift({ from: part.from, to: i });
+      console.warn(`${ENGINE_NAME}: one engine stopped, the others carry on`, e);
     }
   }
+
+  if (signal?.aborted) throw abortError();
+  await Promise.all(engines.map(work));
+  // work handed back after the others had finished
+  while (done < total) await work(engines.find((e) => !e.dead) ?? engines[0]);
   return evals;
 }

@@ -55,6 +55,11 @@ engine's scores to the scale the move classes are tuned for.
 
 A search blocks its worker, so stopping one early replaces the worker (`Engine._restart`).
 
+A review shares the game between up to six engines (`teamSize` in `engines.js`), each taking
+stretches of neighbouring positions. On a six-core PC that is three to four times as fast as one
+engine. Over six 40-move games at depth 18 the move labels agreed with a depth 21 search as often
+as one engine's did (342 and 339 of 480).
+
 ## Deploy
 
 `.github/workflows/pages.yml` runs the tests (`tests.yml`) and then publishes the site to

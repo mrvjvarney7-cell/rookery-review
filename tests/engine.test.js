@@ -1,5 +1,5 @@
 import { test, assert, assertEqual, assertDeepEqual, assertRejects } from './harness.js';
-import { EnginePool } from '../js/engine/engines.js';
+import { EnginePool, teamSize } from '../js/engine/engines.js';
 import { Engine, runReview, parseInfo, toWhitePov } from '../js/engine/engine.js';
 import { Board, STARTPOS } from '../js/chess/chess.js';
 import { parsePgn } from '../js/chess/pgn.js';
@@ -93,7 +93,7 @@ test('runReview: N+1 evals, MultiPV 2, terminal checkmate final', async () => {
   const e = await getEngine();
   const game = parsePgn('1. f3 e5 2. g4 Qh4# 0-1');
   const progress = [];
-  const evals = await runReview(e, game, { depth: 8, onProgress: (p) => progress.push(p) });
+  const evals = await runReview([e], game, { depth: 8, onProgress: (p) => progress.push(p) });
   assertEqual(evals.length, 5);
   for (let i = 0; i < 4; i++) {
     assert(evals[i].lines.length === 2, `position ${i} has 2 lines`);
@@ -114,20 +114,48 @@ test('runReview: abort rejects with AbortError', async () => {
   const e = await getEngine();
   const game = parsePgn('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7');
   const ctl = new AbortController();
-  const p = runReview(e, game, { depth: 18, onProgress: (ev) => { if (ev.index === 1) ctl.abort(); }, signal: ctl.signal });
+  const p = runReview([e], game, { depth: 18, onProgress: (ev) => { if (ev.index === 1) ctl.abort(); }, signal: ctl.signal });
   await assertRejects(p, /AbortError/);
 }, { timeout: 60000 });
 
 test('engine output feeds reviewGame: the mating game is classified end to end', async () => {
   const e = await getEngine();
   const game = parsePgn('1. f3 e5 2. g4 Qh4# 0-1');
-  const review = reviewGame(game, await runReview(e, game, { depth: 10 }));
+  const review = reviewGame(game, await runReview([e], game, { depth: 10 }));
   assertEqual(review.moves.length, 4);
   assertEqual(review.moves[2].classification, 'blunder', '2. g4?? allows mate');
   assertEqual(review.moves[3].classification, 'best', 'Qh4# is best');
   assertEqual(review.graph[4], 0);
   assertEqual(review.scores[4].winner, 'b');
 }, { timeout: 60000 });
+
+test('runReview: several engines share a game, and one failing does not stop it', async () => {
+  const pool = new EnginePool();
+  try {
+    const team = await pool.team(3);
+    assertEqual(team.length, 3);
+    const game = parsePgn('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O');
+    const seen = [];
+    const evals = await runReview(team, game, { depth: 6, onProgress: (p) => {
+      seen.push(p.index);
+      if (seen.length === 2) team[1]._fail(new Error('simulated crash'));
+    } });
+    assertDeepEqual([...seen].sort((a, b) => a - b), evals.map((_, i) => i), 'every position once');
+    assert(evals.length === 17 && evals.every((e) => e.lines.length === 2));
+    // the engines left fail one after another, the last with nobody to take over
+    let n = 0;
+    const failing = [0, 1].map(() => ({ dead: false, newGame: async () => {}, analyse: async () => { n++; throw new Error('broken'); } }));
+    await assertRejects(runReview(failing, game, { depth: 6 }), /broken/);
+    assertEqual(n, 2);
+    pool.disband();
+    assert(team[2].dead && !team[0].dead, 'only the helpers are stopped');
+  } finally { pool.close(); }
+}, { timeout: 60000 });
+
+test('teamSize: half the threads, at most six, fewer when memory is short', () => {
+  const size = (hardwareConcurrency, deviceMemory) => teamSize({ hardwareConcurrency, deviceMemory });
+  assertDeepEqual([size(12, 8), size(32, 8), size(8), size(8, 4), size(8, 2), size(2, 8), size(1)], [6, 6, 4, 4, 2, 1, 1]);
+});
 
 if (SLOW) test('runReview on a 30-move game (depth 12) streams every position', async () => {
   const e = await getEngine();
@@ -138,7 +166,7 @@ if (SLOW) test('runReview on a 30-move game (depth 12) streams every position', 
   assertEqual(game.moves.length, 60);
   let n = 0;
   const t0 = performance.now();
-  const evals = await runReview(e, game, { depth: 12, onProgress: () => n++ });
+  const evals = await runReview([e], game, { depth: 12, onProgress: () => n++ });
   assertEqual(evals.length, 61);
   assertEqual(n, 61);
   assert(evals.every((ev) => ev.lines.length >= 1 && ev.lines[0].pv.length >= 1));
