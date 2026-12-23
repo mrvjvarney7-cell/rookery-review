@@ -70,8 +70,11 @@ export function renderVariation() {
   const el = $('variation');
   if (!isExploring(S)) { el.hidden = true; el.innerHTML = ''; return; }
   const ex = S.explore;
-  const moves = numberedLine(fenAtPly(S.game, ex.branch), ex.line.map((m) => m.san)).map(({ num, san }, i) =>
-    `${num ? `<span class="vnum">${num}</span>` : ''}<button type="button" class="vmove${i === ex.idx - 1 ? ' active' : ''}" data-vidx="${i + 1}">${esc(san)}</button>`).join('');
+  const moves = numberedLine(fenAtPly(S.game, ex.branch), ex.line.map((m) => m.san)).map(({ num, san }, i) => {
+    const cls = ex.line[i].review?.classification;
+    return `${num ? `<span class="vnum">${num}</span>` : ''}<button type="button" class="vmove${i === ex.idx - 1 ? ' active' : ''}" data-vidx="${i + 1}"`
+      + ` aria-label="${esc(san)}${cls ? `, ${CLASS_LABELS[cls].toLowerCase()}` : ''}">${NOTABLE_CLASSES.has(cls) ? icon(cls, 15) : ''}${esc(san)}</button>`;
+  }).join('');
   el.hidden = false;
   el.innerHTML = `<div class="variation-head"><span>Exploring a variation</span>`
     + `<span class="variation-acts">${S.play ? '<button type="button" class="btn-secondary btn-small" data-act="keep" title="Replace the moves after this point with this line">Continue from here</button>' : ''}`

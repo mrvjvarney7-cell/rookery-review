@@ -8,6 +8,7 @@
 
 import { Board, PIECE_VALUE, PIECE_NAME } from '../chess/chess.js';
 import { exchangeInfo } from './exchange.js';
+import { ERROR_NAME } from './classes.js';
 import { SIDE } from '../chess/words.js';
 
 const pick = (list, seed) => list[Math.abs(seed) % list.length];
@@ -64,14 +65,16 @@ function gainOf(fen, uci) {
   return exchangeInfo(fen, uci).gain;
 }
 
+/** The name of the moved piece when it is itself what's offered, else null. */
+function offered(r, c, mv) {
+  const b = new Board(mv.fenBefore), ex = c.flag?.sac;
+  const p = b.pieceAt(mv.from), took = b.pieceAt(mv.to);
+  if (!p || (ex && ex.lossAfter + (took ? PIECE_VALUE[took[1]] : 0) < PIECE_VALUE[p[1]] - 0.5)) return null;
+  return PIECE_NAME[p[1]];
+}
+
 function brilliantComment(r, c, mv, seed) {
-  const b = new Board(mv.fenBefore);
-  const p = b.pieceAt(mv.from);
-  const ex = c.flag?.sac;
-  const took = b.pieceAt(mv.to);
-  // Name the piece when the moved piece itself is what's offered, else "material".
-  let what = p ? PIECE_NAME[p[1]] : 'material';
-  if (p && ex && ex.lossAfter + (took ? PIECE_VALUE[took[1]] : 0) < PIECE_VALUE[p[1]] - 0.5) what = 'material';
+  const what = offered(r, c, mv) ?? 'material';
   const tail = /[+#]$/.test(r.san) ? 'tears open the king' : (c.ma >= 80 ? 'is decisive' : 'is fully justified');
   const left = c.flag?.left;
   if (left && left.sq !== mv.to) {   // a threat ignored: the piece offered isn't the one that moved
@@ -122,6 +125,18 @@ function errorComment(r, c, mv, nextEval, seed) {
     ? ['?', 'a mistake', 'There was a better move'] : ['??', 'a blunder', 'Almost anything else was better'];
   const bestPart = best ? `${best} was best, ${keepPhrase(c.mb, seed)}` : fallback;
   return why ? `${san}${mark} is ${noun}: ${why}. ${bestPart}.` : `${san}${mark} is ${noun}. ${bestPart}.`;
+}
+
+/** What makes the move what it is, for longer commentary (rookie/show.js): {why: "it hangs the
+ *  rook" | null} for an error, {sac: {piece, square, ignored}} for a brilliant move (piece null
+ *  when it is not one piece; ignored: another piece moved), {bait} for a sly one, else null. */
+export function moveFacts(r, c, mv, nextEval) {
+  if (ERROR_NAME[r.classification]) return { why: blameReason(r, c, mv, nextEval) };
+  if (r.classification === 'sly') return { bait: c.flag.bait };
+  if (r.classification !== 'brilliant') return null;
+  const { left } = c.flag;
+  if (left && left.sq !== mv.to) return { sac: { piece: PIECE_NAME[left.type], square: left.sq, ignored: true } };
+  return { sac: { piece: offered(r, c, mv), square: mv.to, ignored: false } };
 }
 
 export function moveComment(r, c, mv, nextEval) {

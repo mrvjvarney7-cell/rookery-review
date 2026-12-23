@@ -73,7 +73,7 @@ function studyTips(rm, game, names) {
     if (errs.length >= 2 && n / errs.length >= 0.6) {
       tips.push(`${n === errs.length ? 'All' : 'Most'} of ${names[c]}'s ${errs.length} errors came in the ${phase}. That's the phase to study.`);
     } else {
-      tips.push(`${names[c]} made ${errs.length === 1 ? 'one error' : `${errs.length} errors`}, spread across the game.`);
+      tips.push(`${names[c]} made ${errs.length === 1 ? 'just one error' : `${errs.length} errors, spread across the game`}.`);
     }
   }
   return tips;

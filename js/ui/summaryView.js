@@ -1,6 +1,7 @@
 // summaryView.js - the Summary tab: accuracy cards, Rookie's notes and the table of move
 // classes (clicking a count jumps to the next such move).
 
+import { canShow } from '../rookie/show.js';
 import { rookieNotes } from '../rookie/rookie.js';
 import { SUMMARY_CLASSES } from '../review/classes.js';
 import { icon, coachSvg, classText, CLASS_LABELS } from '../look/icons.js';
@@ -38,6 +39,7 @@ function countButton(n, cls, color) {
 
 export function renderSummary() {
   const { w, b } = S.review.players;
+  $('tvBtn').hidden = !canShow(S.review);
   $('accCards').innerHTML = accuracyCard('w') + accuracyCard('b');
   $('rookieNotes').innerHTML = notesHtml();
   $('classTable').innerHTML = `<thead><tr><th>${esc(nameOf('w'))}</th><th></th><th>${esc(nameOf('b'))}</th></tr></thead><tbody>`

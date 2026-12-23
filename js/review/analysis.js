@@ -22,7 +22,7 @@ import { bookName, isBook } from './openings.js';
 import { CLASSES } from './classes.js';
 import { winPct, povWin, mateWinner, terminalScore } from '../engine/score.js';
 import { exchangeInfo, pieceLeftEnPrise } from './exchange.js';
-import { moveComment } from './comments.js';
+import { moveComment, moveFacts } from './comments.js';
 
 /** @typedef {import('../engine/score.js').Score} Score */
 /** @typedef {import('../engine/score.js').Color} Color */
@@ -44,6 +44,7 @@ import { moveComment } from './comments.js';
  * @property {string[]} bestPvSan  up to 6 moves
  * @property {string|null} opening name of the opening so far
  * @property {string} comment
+ * @property {object|null} facts  what the move does, for RookieTV (moveFacts in comments.js)
  */
 /** @typedef {{accuracy: number, rating: number, counts: Record<Classification, number>}} PlayerSummary */
 /**
@@ -273,8 +274,11 @@ export function reviewGame(game, evals = []) {
     });
   });
 
-  // Comments need the opponent's best reply, from the next position's eval.
-  out.forEach((r, idx) => { r.comment = moveComment(r, ctxs[idx], moves[idx], evals[idx + 1]); });
+  // Comments and facts need the opponent's best reply, from the next position's eval.
+  out.forEach((r, idx) => {
+    r.comment = moveComment(r, ctxs[idx], moves[idx], evals[idx + 1]);
+    r.facts = moveFacts(r, ctxs[idx], moves[idx], evals[idx + 1]);
+  });
 
   const players = { w: playerSummary(out, graph, 'w'), b: playerSummary(out, graph, 'b') };
   const opening = book.length ? book[book.length - 1].opening : null;

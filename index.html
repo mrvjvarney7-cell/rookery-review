@@ -124,6 +124,7 @@
 
         <div class="pane" id="paneSummary" role="tabpanel" aria-labelledby="tabSummary">
           <div class="acc-cards" id="accCards"></div>
+          <button type="button" class="btn-secondary" id="tvBtn" title="Sit back while Rookie talks you through the whole game">Watch on RookieTV</button>
           <div class="rookie-notes" id="rookieNotes"></div>
           <table class="class-table" id="classTable"></table>
           <button type="button" class="btn-primary" id="reviewMovesBtn">Review moves</button>
@@ -140,12 +141,33 @@
           <div class="explain" id="explainBox"></div>
         </div>
       </section>
+
+      <!-- ============ RookieTV ============ -->
+      <section class="view" id="tvView" aria-label="RookieTV" hidden>
+        <div class="tv-stage" id="tvStage"></div>
+        <div class="tv-bar" id="tvBar" role="progressbar" aria-label="Show progress" aria-valuemin="1" aria-valuemax="1"><div id="tvBarFill"></div></div>
+        <p class="tv-caption" id="tvCaption" aria-live="polite"></p>
+        <div class="tv-info">
+          <h2 id="tvTitle"></h2>
+          <p>RookieTV · 1 subscriber (you)</p>
+        </div>
+        <ol class="tv-chapters" id="tvChapters" aria-label="Chapters"></ol>
+      </section>
     </div>
 
     <div class="panel-foot">
       <div id="startFoot">
         <button type="button" class="btn-primary btn-big" id="startBtn">Start Review</button>
+        <button type="button" class="btn-secondary btn-play" id="startTvBtn" title="Sit back while Rookie talks you through the whole game">Watch on RookieTV</button>
         <button type="button" class="btn-secondary btn-play" id="playBtn" title="Make the moves yourself, starting from the FEN above if there is one">Play moves yourself</button>
+      </div>
+      <div class="nav-row" id="tvFoot" hidden>
+        <button type="button" class="nav-btn" id="tvBack" aria-label="Back a bit" title="Back a bit (←)"></button>
+        <button type="button" class="nav-btn wide" id="tvPlay" aria-label="Pause"></button>
+        <button type="button" class="nav-btn" id="tvNext" aria-label="Skip ahead" title="Skip ahead (→)"></button>
+        <button type="button" class="icon-btn" id="tvSpeed" aria-label="Speed" title="Speed">1×</button>
+        <button type="button" class="icon-btn toggle" id="tvVoice" aria-label="Rookie's voice" aria-pressed="true"></button>
+        <button type="button" class="nav-btn" id="tvExit" title="Go through the moves yourself">Review</button>
       </div>
       <div class="nav-row" id="navFoot" hidden>
         <button type="button" class="icon-btn" id="btnFlip" aria-label="Flip board" title="Flip board (F)"></button>

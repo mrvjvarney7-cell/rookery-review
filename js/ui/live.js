@@ -24,7 +24,7 @@ export function setEngineStatus(state, text) {
 export const LOADING_TEXT = `Loading ${ENGINE_NAME}…`;
 
 function needLive() {
-  if (!S.review || S.running || document.hidden || retryInProgress()) return false;
+  if (!S.review || S.running || S.show || document.hidden || retryInProgress()) return false;
   if (isExploring(S) || S.tab === 'explain') return true;
   return S.showLines && S.tab === 'moves';
 }

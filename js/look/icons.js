@@ -57,6 +57,10 @@ const UI = {
   arrow: '<path d="M5 19L18 6M10 6h8v8" />',
   lines: '<path d="M4 7h16M4 12h11M4 17h7" />',
   close: '<path d="M6 6l12 12M18 6L6 18" />',
+  play: '<path d="M8 5l11 7-11 7z" fill="currentColor" />',
+  pause: '<path d="M8 5v14M16 5v14" stroke-width="4" />',
+  speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15 9.2a4 4 0 0 1 0 5.6M17.6 6.8a7.5 7.5 0 0 1 0 10.4" />',
+  tv: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 2.5l4 4.5 4-4.5M10.5 11v5l4-2.5z"/>',
   pencil: '<path d="M4 20l1.2-4.6L16.4 4.2a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" />',
   back: '<path d="M10 6l-6 6 6 6M4 12h11a5 5 0 0 1 0 10h-2" />',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.4-6.5 8-6.5s7 2 8 6.5"/>',
@@ -87,7 +91,7 @@ const DEFAULT_HIDE = { eye: 'brilliant great mistake blunder', brow: 'brilliant 
 const VARIANTS = [
   ['tuft', '', `<path d="M98 40C95 24 108 15 116 28C118 13 134 11 135 29C141 21 152 27 147 41Z" fill="${PLUM}"/>`],
   ['tuft', 'blunder', `<path d="M96 42L90 12L107 30L113 4L124 29L138 7L139 33L154 22L147 44Z" fill="${PLUM}"/>`],
-  ['beak', '', `<path d="M156 64L196 80L158 84Z" fill="${BEAK}"/><path d="M158 84L190 82L156 92Z" fill="${JAW}"/>`
+  ['beak', '', `<path d="M156 64L196 80L158 84Z" fill="${BEAK}"/><path class="rk-jaw" d="M158 84L190 82L156 92Z" fill="${JAW}"/>`
     + `<path d="M162 70L188 79" stroke="#b4b0bc" stroke-width="2" stroke-linecap="round"/>`],
   ['beak', 'brilliant', `<path d="M158 82L192 76L186 95L157 88Z" fill="#7a2a3c"/>`
     + `<path d="M156 62L196 72L158 82Z" fill="${BEAK}"/><path d="M158 87L188 95L155 97Z" fill="${JAW}"/>`],
@@ -189,6 +193,34 @@ export function coachSvg(size = 56) {
     + `<circle class="rk-bg" cx="116" cy="88" r="75" fill="#e9b04a"/>`
     + rookieBird(`C${n}`, true)
     + `</g></svg>`;
+}
+
+/** RookieTV's studio, 16:9: Rookie behind a desk with a microphone, shelf, sign and lamp. */
+export function studioSvg() {
+  const book = (x, w, h, c) => `<rect x="${x}" y="${78 - h}" width="${w}" height="${h}" rx="1.5" fill="${c}"/>`;
+  return `<svg class="tv-set" viewBox="0 0 400 225" aria-hidden="true">`
+    + `<defs><radialGradient id="tvGlow" cx=".5" cy=".45" r=".75"><stop offset="0" stop-color="#5a3f86"/><stop offset="1" stop-color="#1c1430"/></radialGradient></defs>`
+    + `<rect width="400" height="225" fill="url(#tvGlow)"/>`
+    // shelf with books, a rook and a cup
+    + `<rect x="18" y="78" width="108" height="6" rx="2" fill="#8a5a2b"/>`
+    + book(24, 9, 34, '#c08cff') + book(34, 11, 40, '#4fc98a') + book(46, 8, 30, '#f79a5b') + book(55, 10, 37, '#5cc4f2')
+    + `<path d="M78 78v-6l4-4v-14h-5V44h5v4h5v-4h5v4h5v-4h5v10h-5v14l4 4v6z" fill="#f4efe2"/>`
+    + `<path d="M108 52h14v8a7 7 0 0 1-5 6.7V73h5v5h-14v-5h5v-6.3a7 7 0 0 1-5-6.7z" fill="#e9b04a"/>`
+    // neon sign
+    + `<g class="tv-sign"><rect x="268" y="24" width="116" height="42" rx="9" fill="#160f26" stroke="#ff7ab8" stroke-width="2.5"/>`
+    + `<text x="326" y="52" text-anchor="middle" font-size="22" font-weight="800" fill="#ffd6ea" textLength="98" lengthAdjust="spacingAndGlyphs">RookieTV</text></g>`
+    // chess board on the wall
+    + `<g transform="translate(306 84)"><rect x="-3" y="-3" width="46" height="46" rx="2" fill="#3a2a52"/>`
+    + Array.from({ length: 16 }, (_, i) => `<rect x="${(i % 4) * 10}" y="${(i >> 2) * 10}" width="10" height="10" fill="${(i + (i >> 2)) % 2 ? '#8c7096' : '#efe6d8'}"/>`).join('') + `</g>`
+    + `</svg><div class="tv-rookie" id="tvRookie"><svg viewBox="0 0 210 215" aria-hidden="true">${rookieBird('TV', true)}`
+    + `</svg></div>`
+    + `<svg class="tv-desk" viewBox="0 0 400 225" aria-hidden="true">`
+    + `<rect y="184" width="400" height="41" fill="#6b4220"/><rect y="184" width="400" height="5" fill="#a56b35"/>`
+    + `<path d="M288 184h34M305 184v-20l-28-26" stroke="#0f0b18" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<rect x="256" y="118" width="20" height="34" rx="10" transform="rotate(-42 266 135)" fill="#3a3646" stroke="#0f0b18" stroke-width="2"/>`
+    + `<path d="M58 184v-17h24v17M82 171h6a4 4 0 0 1 0 9h-6" fill="#e3a63b" stroke="#7a5216" stroke-width="2.5"/>`
+    + `<path d="M64 160q3-4 0-8M74 160q3-4 0-8" class="tv-steam" stroke="#fff" stroke-width="2" fill="none" opacity=".5" stroke-linecap="round"/>`
+    + `</svg><span class="tv-rec" aria-hidden="true"><i></i>REC</span>`;
 }
 
 export function svgUrl(svg) {

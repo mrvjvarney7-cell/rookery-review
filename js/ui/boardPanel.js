@@ -62,6 +62,7 @@ export function toggleDrawing() {
 /** The best-move arrow (the engine's move in a side line, the better move after a game move)
  *  and the arrow of the engine line under the mouse. None while a retry is being solved. */
 export function renderArrows() {
+  if (S.show) { stage.board.setArrows(S.show.arrows); return; }
   const arrows = [];
   if (retryInProgress()) { stage.board.setArrows(arrows); return; }
   if (S.showBest) {
@@ -83,12 +84,13 @@ export function lineArrow(idx) {
   return l?.pv?.[0] ? uciArrow(l.pv[0]) : null;
 }
 
-/** The score the eval bar shows: the review's, a finished game's result, the live engine's,
- *  or (while the engine is still starting) the last one shown. */
+/** The score the eval bar shows: the review's, a finished game's result, the live engine's
+ *  (in a RookieTV show, the script's), or (while the engine is still starting) the last one shown. */
 function barScore() {
   const fen = currentFen(S);
   if (!S.game) return { cp: 0 };
   return (!isExploring(S) && scoreAt(S, S.ply))
+    || S.show?.score
     || terminalAt(fen)
     || (S.live?.fen === fen && S.live.lines[0]?.score)
     || S.barScore

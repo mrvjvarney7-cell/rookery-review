@@ -13,6 +13,7 @@ import { renderMoveHighlight, renderVariation, renderOpening, renderNavState } f
 import { scheduleLive, renderEngineLines } from './live.js';
 import { renderExplain } from './explainView.js';
 import { soundMateMove, dropMateSound } from './mateSound.js';
+import { checkLine } from './lineReview.js';
 import { atPlayEnd, addMove } from './playMode.js';
 import { $ } from './dom.js';
 
@@ -42,7 +43,7 @@ function renderPanels() {
   renderNavState();
 }
 
-/** The shown position's review changed but the position did not (play mode): redraw without
+/** The shown position's review changed but the position did not (play mode, side lines): redraw without
  *  disturbing a move the player is in the middle of making. */
 export function renderReviewed() {
   stage.board.setBadge(badgeOf(lastMove(S)));
@@ -55,6 +56,7 @@ export function render({ animate = false } = {}) {
   const { board, graph } = stage;
   const fen = currentFen(S);
   syncRetry(fen);
+  checkLine();
   const last = lastMove(S);
   const b = new Board(fen);
   board.setPosition(fen, {
@@ -63,7 +65,7 @@ export function render({ animate = false } = {}) {
     animate,
     check: b.inCheck(),
   });
-  board.setLegal(S.review && !S.running ? b.legalMoves() : null);
+  board.setLegal(S.review && !S.running && !S.show ? b.legalMoves() : null);
   announceMove(fen, last);
   lastRenderedFen = fen;
 

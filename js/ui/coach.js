@@ -10,7 +10,8 @@ import { currentFen, isExploring, totalPlies, terminalAt } from './position.js';
 import { retryBubble } from './retry.js';
 import { $, esc, chip } from './dom.js';
 
-export const rookieEl = () => document.querySelector('#coach .coach-id');
+/** The Rookie on screen: the presenter during a RookieTV show, else the coach. */
+export const rookieEl = () => (S.show ? $('tvRookie') : document.querySelector('#coach .coach-id'));
 
 export function coachHtml(head, body, extra = '') {
   return `<div class="bubble-head">${head}</div>${body ? `<p>${body}</p>` : ''}${extra}`;
@@ -24,16 +25,29 @@ export const terminalText = (term) => (term.mate === 0 ? `Checkmate. ${SIDE[term
 const RESULT_TEXT = { '1-0': 'White won.', '0-1': 'Black won.', '1/2-1/2': 'The game was drawn.' };
 const acc = (p) => (typeof p.accuracy === 'number' ? p.accuracy.toFixed(1) : '–');
 
+/** Class, comment and best line of a classified move. */
+function reviewedMove(rm, extra = '') {
+  const cls = rm.classification;
+  const head = `${icon(cls, 24)}<span class="bh-title"><b style="color:${classTextOnWhite(cls)}">${esc(rm.san)}</b> ${esc(CLASS_PHRASE[cls])}</span>`
+    + `<span class="spacer"></span>${chip(rm.scoreAfter)}`;
+  if (rm.bestSan && rm.bestUci !== rm.uci && !NO_BETTER_MOVE.has(cls)) extra += bestLineHtml(rm.bestPvSan.length ? rm.bestPvSan : [rm.bestSan]);
+  return { head, extra };
+}
+
 function exploringBubble() {
+  const move = S.explore.line[S.explore.idx - 1];
+  if (move.review) {
+    const { head, extra } = reviewedMove(move.review);
+    return coachHtml(head, esc(move.review.comment), extra);
+  }
   const fen = currentFen(S);
   const live = S.live?.fen === fen ? S.live : null;
   const term = terminalAt(fen);
   const sc = term || live?.lines[0]?.score;
   let body;
   if (term) body = terminalText(term);
-  else if (live?.lines[0]?.pvSan?.length) body = `You're exploring a side line. The engine likes <b>${esc(live.lines[0].pvSan[0])}</b> here.`;
-  else body = "You're exploring a side line. Thinking…";
-  return coachHtml(`<span class="bh-title">Exploring</span><span class="spacer"></span>${sc ? chip(sc) : ''}`, body);
+  else body = `<span class="spinner"></span> Checking this move.${live?.lines[0]?.pvSan?.length ? ` The engine likes <b>${esc(live.lines[0].pvSan[0])}</b> next.` : ''}`;
+  return coachHtml(`<span class="bh-title">${esc(move.san)}</span><span class="spacer"></span>${sc ? chip(sc) : ''}`, body);
 }
 
 function summaryBubble() {
@@ -58,10 +72,8 @@ function playBubble(rm) {
 function moveBubble() {
   const rm = S.review.moves[S.ply - 1];
   const cls = rm.classification;
-  const head = `${icon(cls, 24)}<span class="bh-title"><b style="color:${classTextOnWhite(cls)}">${esc(rm.san)}</b> ${esc(CLASS_PHRASE[cls])}</span>`
-    + `<span class="spacer"></span>${chip(rm.scoreAfter)}`;
-  let extra = S.play?.looking === S.ply ? '<p><span class="spinner"></span> That gives up material, so I\'m taking a second look…</p>' : '';
-  if (rm.bestSan && rm.bestUci !== rm.uci && !NO_BETTER_MOVE.has(cls)) extra += bestLineHtml(rm.bestPvSan.length ? rm.bestPvSan : [rm.bestSan]);
+  const looking = S.play?.looking === S.ply ? '<p><span class="spinner"></span> That gives up material, so I\'m taking a second look…</p>' : '';
+  let { head, extra } = reviewedMove(rm, looking);
   if (RETRY_CLASSES.has(cls) && rm.bestUci) {
     extra += `<div class="coach-acts"><button type="button" class="btn-secondary coach-btn" data-act="retry" data-ply="${S.ply}">${uiIcon('flip', 15)} Retry with Rookie</button></div>`;
   }

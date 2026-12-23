@@ -21,7 +21,8 @@ export const S = {
   preview: null,          // parsePgn() of the pasted text before a review, or null
   retry: null,            // Rookie's retry challenge (retry.js)
   play: null,             // the game being played by hand (playMode.js)
-  depth: 18,              // search depth of the checks in play mode
+  show: null,             // the RookieTV show being watched (tv.js)
+  depth: 18,              // search depth of the review, play mode and side lines
 };
 
 export const engines = new EnginePool();

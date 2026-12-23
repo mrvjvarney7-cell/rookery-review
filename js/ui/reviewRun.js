@@ -14,6 +14,8 @@ import { render, setTab } from './nav.js';
 import { stopLive, setEngineStatus, LOADING_TEXT } from './live.js';
 import { clearRetry } from './retry.js';
 import { stopPlay } from './playMode.js';
+import { rememberEvals } from './lineReview.js';
+import { startShow, stopShow } from './tv.js';
 import { renderPlayers, renderEvalBar } from './boardPanel.js';
 import { renderNavState, buildMoveList } from './moveList.js';
 import { renderSummary } from './summaryView.js';
@@ -31,16 +33,18 @@ export const SAMPLE_PGN = `[Event "Casual game"]
 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7
 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
 
-/** Show the 'start' or the 'run' (review and play) screen. */
+/** Show the 'start', the 'run' (review and play) or the 'tv' (RookieTV) screen. */
 export function showView(v) {
   const focused = document.activeElement;
   $('startView').hidden = v !== 'start';
   $('runView').hidden = v !== 'run';
+  $('tvView').hidden = v !== 'tv';
+  $('tvFoot').hidden = v !== 'tv';
   $('startFoot').hidden = v !== 'start';
   $('navFoot').hidden = v !== 'run';
-  $('btnNew').hidden = v !== 'run';
+  $('btnNew').hidden = v === 'start';
   $('btnNew').textContent = S.play ? 'New game' : 'New review';
-  $('panelTitle').textContent = v !== 'run' ? 'Analyse a game' : S.play ? 'Play Through' : 'Your game';
+  $('panelTitle').textContent = v === 'start' ? 'Analyse a game' : v === 'tv' ? 'RookieTV' : S.play ? 'Play Through' : 'Your game';
   if (v !== 'run') $('panelBody').classList.remove('moves-mode');
   $('panelBody').scrollTop = 0;
   // The button just pressed is gone from this screen: carry on from its title.
@@ -71,14 +75,15 @@ const graphValues = () => S.review?.graph ?? S.evals.map((s) => (s ? winPct(s) :
 
 /** Forget the game: back to an empty per-game state, with no live search or retry. */
 export function clearGame() {
+  stopShow();
   stopPlay();
   stopLive();
   clearRetry();
   Object.assign(S, initialGameState(), { live: null });
 }
 
-/** Read the PGN box and run the review. */
-export async function startReview() {
+/** Read the PGN box and run the review, then show it (or, with `tv`, RookieTV's show). */
+export async function startReview({ tv = false } = {}) {
   if (S.running) return;
   const text = $('pgnInput').value.trim();
   if (!text) { toast('Paste a PGN first, or load the sample game.', 'info'); $('pgnInput').focus(); return; }
@@ -88,6 +93,7 @@ export async function startReview() {
 
   clearGame();
   S.game = game;
+  S.depth = depth;
   S.evals = new Array(game.moves.length + 1).fill(null);
   const side = S.loadedUser && sideOf({ white: game.headers.White, black: game.headers.Black }, S.loadedUser);
   if (side) { S.orientation = side; stage.board.setOrientation(side); }
@@ -135,7 +141,9 @@ export async function startReview() {
     if (S.reviewCtrl !== ctrl) return;
     S.review = review;
     S.reviewCtrl = null;
+    rememberEvals(game, evals);
     finishReview();
+    if (tv) startShow();
     setEngineStatus('ready', `${ENGINE_NAME} ready`);
   } catch (e) {
     if (S.reviewCtrl !== ctrl) return;

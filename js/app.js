@@ -6,6 +6,7 @@
 //   ui/nav.js        render() and moving around the game
 //   ui/reviewRun.js  start screen, running and cancelling a review
 //   ui/playMode.js   playing a game by hand, each move checked as it is made
+//   ui/tv.js         RookieTV: Rookie presents the whole game
 //   the other ui/ modules draw one part of the page each; README.md maps the folders
 
 import { BoardView } from './look/board.js';
@@ -22,6 +23,7 @@ import { totalPlies, scoreAt } from './ui/position.js';
 import { goTo, prev, next, backToGame, showLineMove, playMove, playLine, flip, toggleBest, setTab } from './ui/nav.js';
 import { startReview, cancelReview, resetToStart, previewInput, pickGame, loadSample, showStart } from './ui/reviewRun.js';
 import { startPlay, takeBack, keepLine } from './ui/playMode.js';
+import { startShow, bindTv, pauseShow, togglePlay, skip } from './ui/tv.js';
 import { loadGames } from './ui/gamesView.js';
 import { startRetry, onCoachClick } from './ui/retry.js';
 import { scheduleLive, stopLive } from './ui/live.js';
@@ -52,7 +54,8 @@ function drawIcons() {
   for (const el of document.querySelectorAll('[data-avatar]')) el.innerHTML = coachSvg(52);
   for (const el of document.querySelectorAll('[data-engine-name]')) el.textContent = ENGINE_NAME;
   for (const [id, name, size] of [['btnFirst', 'first'], ['btnPrev', 'prev', 26], ['btnNext', 'next', 26], ['btnLast', 'last'],
-    ['btnFlip', 'flip'], ['btnBest', 'arrow'], ['btnLines', 'lines']]) $(id).innerHTML = uiIcon(name, size);
+    ['btnFlip', 'flip'], ['btnBest', 'arrow'], ['btnLines', 'lines'],
+    ['tvBack', 'first'], ['tvNext', 'last'], ['tvVoice', 'speaker']]) $(id).innerHTML = uiIcon(name, size);
 }
 
 /** Clicks on [data-x] elements inside container `id`: handler(el) for the closest match. */
@@ -64,7 +67,8 @@ function onClick(id, selector, handler) {
 }
 
 function bindStartScreen() {
-  $('startBtn').addEventListener('click', startReview);
+  $('startBtn').addEventListener('click', () => startReview());
+  $('startTvBtn').addEventListener('click', () => startReview({ tv: true }));
   $('playBtn').addEventListener('click', startPlay);
   $('cancelBtn').addEventListener('click', cancelReview);
   $('btnNew').addEventListener('click', resetToStart);
@@ -109,6 +113,7 @@ function bindReviewScreen() {
     else if (g) goTo(parseInt(g.dataset.ply, 10));
   });
   $('reviewMovesBtn').addEventListener('click', () => { setTab('moves'); if (S.ply === 0 && totalPlies(S)) goTo(1); });
+  $('tvBtn').addEventListener('click', startShow);
   onClick('moveList', '.mcell[data-ply]', (c) => goTo(parseInt(c.dataset.ply, 10)));
   onClick('classTable', '.ccount', (b) => { const ply = nextOfClass(b.dataset.cls, b.dataset.color); if (ply) goTo(ply); });
   onClick('variation', '[data-act="back"]', backToGame);
@@ -152,6 +157,11 @@ function onKey(e) {
   if (key === 'd') { toggleDrawing(); return; }
   if (key === 'f') { flip(); return; }
   if (key === 'm') { $('soundBtn').click(); return; }
+  if (S.show) {
+    const act = { ' ': togglePlay, ArrowLeft: () => skip(-1), ArrowRight: () => skip(1) }[key];
+    if (act) { e.preventDefault(); act(); }
+    return;
+  }
   const reviewing = S.game && !$('runView').hidden;
   if (key === 'e' && reviewing && S.review && !S.running) { setTab(S.tab === 'explain' ? 'moves' : 'explain'); return; }
   if (!reviewing) return;
@@ -175,9 +185,10 @@ function boot() {
   bindStartScreen();
   bindReviewScreen();
   bindSound();
+  bindTv();
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopLive();
+    if (document.hidden) { stopLive(); pauseShow(); }
     else if (S.review) scheduleLive();
   });
   showStart();
