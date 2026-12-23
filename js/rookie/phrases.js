@@ -77,15 +77,23 @@ export const PHRASES = {
   ],
   goal: ['{X} wants to {n}.', '{X}\'s plan is to {n}.', 'If I were {X}, I\'d look to {n}.', 'For {X}, the job is to {n}.', '{X} should be trying to {n}.'],
   goalToo: ['And {X}? The plan there is to {n}.', '{X}, meanwhile, wants to {n}.', 'On the other side, {X} is hoping to {n}.', 'And over in {X}\'s camp, the idea is to {n}.', 'As for {X}, it\'s time to {n}.'],
-  features: ['Here\'s what jumps out at me.', 'Look at this.', 'You should notice this.', 'Let me point at something with my beak.', 'This is what a position is made of.', 'See what I see?'],
   onward: ['Right, let\'s see who gets there first.', 'Keep that in mind. On we go.', 'Okay, unfreeze!', 'Now you know what to look for.', 'Let\'s see if they agree with me.', 'And back to the action.'],
 
   // ------------------------------------------------------------ things going wrong
-  meh: ['Hmm, not ideal.', 'A little sloppy.', 'I would not have played that, and I am a bird.', 'Meh.', 'Not a disaster, but not great.', 'My left wing twitched at that one.', 'There was something better.', 'I\'ll allow it, but I\'m writing it down.', 'A tiny bit off.', 'That\'s a slightly bent feather.', 'Close, but no worm.', 'Hmm. Hmm, hmm, hmm.'],
+  mehTail: ['which isn\'t quite right', 'and that\'s a little loose', 'which is slightly off', 'and there was something better', 'which I don\'t love', 'and that\'s a bit careless', 'which gives a little something away', 'and Rookery2 frowns at that'],
+  mistakeTail: ['and that\'s a mistake', 'and that\'s the wrong idea', 'which is a real mistake', 'and I don\'t like that at all', 'and that one is going to hurt', 'which goes wrong', 'and that\'s the wrong branch'],
+  missTail: ['and the chance is gone', 'and that misses something big', 'but there was much more here', 'and walks right past a gift'],
+  answers: ['answers with', 'replies with', 'goes', 'responds with', 'comes back with', 'plays'],
+  look: ['Notice that', 'You can see that', 'Look at what\'s going on:', 'And keep in mind that', 'What matters here is that', 'See how', 'One thing to remember:', 'Meanwhile,'],
+  checksGone: ['No more checks. {X} has run out of them, and the king can breathe.', 'And that\'s the last of the checks. There simply aren\'t any more.', '{X} is out of checks now.'],
+  checksStop: ['No more checks for the moment.', '{X} stops checking and goes for something quieter.', 'The checks can wait, says {X}.'],
+  hidden: ['There\'s a trick hiding in this position now.', 'It looks fine. It is not fine.', 'And there\'s a hole in it. Look closely.', 'Something has just gone very wrong for {X}, and it\'s not obvious.'],
+  point: ['So here\'s what was wrong with the move before.', 'And that\'s the point.', 'Now you can see why the last move was so bad.'],
+  resigns: ['And here {X} resigns, because {n}.', '{X} has seen enough and resigns: {n}.', 'And that\'s it. {X} tips the king over, because {n}.'],
   better2: ['{n} was better.', 'I prefer {n}.', '{n} was the move.', 'Rookery2 likes {n} more.', 'I\'d have gone for {n}.', '{n} was stronger.'],
   uhoh: ['Now, watch {X} very closely here.', '{X} to move. And this is where it goes wrong.', 'Okay. Deep breath, everyone.', 'I have to warn you about the next move.', 'Cover the little ones\' eyes for this.', '{X} is thinking. {X} should think a bit longer.', 'You may want to look away. I can\'t.', 'And now. Oh dear. And now.'],
   blunder: ['Oh no. No, no, no.', 'My feathers just fell off.', 'What is that?!', 'I nearly fell off my perch.', 'Caaaw! Why?!', 'Somebody hide the scoresheet.', 'I just spat out my coffee.', 'That hurt me physically.', 'I need a moment. Okay. No, another moment.', 'And that is a blunder, ladies and gentlebirds.', 'Even the pigeons are laughing.', 'I\'ve seen eggs with better ideas.', 'Take it back! Oh. You can\'t.'],
-  mistake: ['Ooh, I don\'t like that.', 'That\'s a mistake.', 'Hmm. That one hurts.', 'And that\'s the wrong branch.', 'Nope. Not that one.', 'I just made a face. You can\'t see it, but I did.', 'That\'s going to leave a mark.', 'Oh, that\'s a pity.', 'My tail feathers are drooping.', 'Wrong tree, my friend.', 'Tempting, but no.'],
+  mistake: ['Ooh, I don\'t like that.', 'That\'s a mistake.', 'Hmm. That one hurts.', 'And that\'s the wrong branch.', 'Nope. Not that one.', 'That\'s going to leave a mark.', 'Oh, that\'s a pity.', 'My tail feathers are drooping.', 'Wrong tree, my friend.', 'Tempting, but no.'],
   miss: ['It was right there!', 'What a chance to throw away!', 'The door was open!', 'The worm was on the plate!', 'So close to something lovely.', 'That was a gift, and it went back in the box.', 'You had one job!', 'I can see it. Why can\'t they see it?'],
   drop: ['{X}\'s winning chances go from {a} percent to {b}.', 'That takes {X} from {a} percent down to {b}.', 'On the big scoreboard, {X} drops from {a} percent to {b}.', '{X} had {a} percent before that. Now it\'s {b}.', 'Winning chances for {X}: {a} percent before, {b} after.'],
   instead: ['So what should {X} have played?', 'Let me rewind that.', 'Here\'s what I would have done.', 'Back up, back up. Look at this instead.', 'Give me the pieces for a second.', 'What was the right move?', 'In a kinder world, {X} plays this.', 'Now let me show you the good version.'],
@@ -127,12 +135,12 @@ export const PHRASES = {
   ],
   signoff: ['This was Rookie. See you in the next one!', 'Rookie out. Caw!', 'Fly safe, chess birds!', 'Keep your king warm and your beak dry. Bye!', 'I\'ve been Rookie, you\'ve been lovely. Bye bye!'],
 
-  // ------------------------------------------------------------ the deep dive's opening talk
-  classroom: ['Now, this is a deep dive, so let\'s talk about this opening properly.', 'Welcome to the deep dive. First, the opening. Notebooks out!', 'Deep dive, so nobody is skipping the theory. Let\'s go.'],
+  // ------------------------------------------------------------ the opening talk
+  classroom: ['Let\'s talk about this opening properly.', 'First, the opening. Notebooks out!', 'Nobody is skipping the theory on my channel. Let\'s go.', 'So what is this opening all about?'],
   wantsOpening: ['What does {X} want from it? {n}', 'For {X}, the dream is this. {n}', '{X}\'s side of the story? {n}'],
   crossroads: ['We\'re at a fork in the branch here.', 'Let me stop at this move, because there are other paths.', 'This is a good place to look around.', 'Now, what else is there?', 'Not the only move, of course.'],
   couldAlso: ['{X} can also go', 'There\'s also', 'Another idea for {X} is', 'Some people prefer', 'You\'ll also run into', '{X} could try', 'Or how about'],
-  thatsThe: ['That\'s {n}.', 'That one is called {n}.', 'Which is {n}.', 'And you\'ve got {n}.', 'They call that {n}.'],
+  thatsThe: ['which is {n}', 'and that\'s called {n}', 'better known as {n}', 'and that gives you {n}', 'also known as {n}'],
   chosen: ['But in our game, back to business.', 'In this game, though, they went another way.', 'Right, that\'s the tour. Back to the game.', 'Okay! Let\'s see what they actually chose.', 'Enough sightseeing. Back to the game.'],
 };
 

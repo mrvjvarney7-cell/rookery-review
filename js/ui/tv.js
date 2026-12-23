@@ -1,7 +1,7 @@
 // tv.js - RookieTV: Rookie presents the whole game like a video. The script comes from
 // rookie/show.js; this plays it: moves on the board, captions, Rookie's voice, the controls.
 //
-// S.show = {beats, chapters, title, deep, i: the beat being played, ctrl: AbortController while
+// S.show = {beats, chapters, title, i: the beat being played, ctrl: AbortController while
 //           playing (null = paused), arrows, score: of a line that wasn't played}
 // While S.show is set the board belongs to the show: nav.js, live.js, lineReview.js and
 // boardPanel.js look at it.
@@ -238,20 +238,19 @@ function renderVoices() {
   $('tvSpeakerNote').hidden = !now?.online;
 }
 
-/** Start the show over the finished review; `deep` for the deep dive. */
-export function startShow({ deep = false } = {}) {
+/** Start the show over the finished review. */
+export function startShow() {
   if (S.running || !canShow(S.review)) { toast('RookieTV needs a finished game with every move checked.', 'info'); return; }
   const name = (c) => playerInfo(shownHeaders(), c).name;
   stopShow();
   clearRetry();
   stopLive();
   S.hoverArrow = null;
-  S.show = { ...buildShow(S.review, S.game, { w: name('w'), b: name('b') }, { deep, book: phrases }), deep, i: 0, ctrl: null, arrows: [], score: null };
+  S.show = { ...buildShow(S.review, S.game, { w: name('w'), b: name('b') }, { book: phrases }), i: 0, ctrl: null, arrows: [], score: null };
   const { board } = stage;
   if (board.drawing) board.setDrawing(false);
   if (!$('tvStage').firstElementChild) $('tvStage').innerHTML = `${studioSvg()}<div class="tv-think" aria-hidden="true"><i></i><i></i><i></i></div>`;
-  $('tvTitle').textContent = `${deep ? 'DEEP DIVE: ' : ''}${S.show.title}`;
-  for (const b of $('tvLength').children) b.setAttribute('aria-pressed', String((b.dataset.deep === '1') === deep));
+  $('tvTitle').textContent = S.show.title;
   renderVoices();
   $('tvBar').setAttribute('aria-valuemax', String(S.show.beats.length));
   $('tvChapters').innerHTML = S.show.chapters.map((c, k) =>
@@ -307,10 +306,6 @@ export function bindTv() {
     renderVoices();
     renderControls();
     if (playing) play();
-  });
-  $('tvLength').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-deep]');
-    if (b && S.show && (b.dataset.deep === '1') !== S.show.deep) startShow({ deep: b.dataset.deep === '1' });
   });
   onVoices(() => { if (S.show) { renderVoices(); renderControls(); } });
 }

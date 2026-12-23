@@ -51,6 +51,7 @@ import { moveComment, moveFacts } from './comments.js';
  * @typedef {object} Review
  * @property {ReviewMove[]} moves
  * @property {{w: PlayerSummary, b: PlayerSummary}} players
+ * @property {string[]} finalPvSan  the engine's line from the final position, up to 6 moves
  * @property {Score[]} scores  per position 0..N (smoothed, see reviewGame)
  * @property {number[]} graph   White's win% per position 0..N
  * @property {string|null} opening
@@ -282,7 +283,9 @@ export function reviewGame(game, evals = []) {
 
   const players = { w: playerSummary(out, graph, 'w'), b: playerSummary(out, graph, 'b') };
   const opening = book.length ? book[book.length - 1].opening : null;
-  return { moves: out, players, scores, graph: graph.map(round2), opening };
+  const last = moves.length ? evals[moves.length]?.lines?.[0] : null;
+  const finalPvSan = last?.pv?.length ? (last.pvSan?.length ? last.pvSan : sanLine(moves[moves.length - 1].fenAfter, last.pv)).slice(0, 6) : [];
+  return { moves: out, players, scores, graph: graph.map(round2), opening, finalPvSan };
 }
 
 // ------------------------------------------------------------------ accuracy / rating

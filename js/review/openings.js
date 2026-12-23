@@ -2,7 +2,7 @@
 //
 //   bookName(sans)  name of exactly this sequence (or of the position it reaches), else null
 //   isBook(sans)    true while the sequence (or the position it reaches) is in theory
-//   bookBranches(sans)  where the book goes from here (for RookieTV's deep dive)
+//   bookBranches(sans)  where the book goes from here (for RookieTV)
 //   bookCheck()     {size, invalid} - number of distinct lines and lines that fail to replay
 //   bookReady       promise that settles once data/openings.txt has loaded (or failed to)
 //

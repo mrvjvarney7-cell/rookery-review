@@ -6,6 +6,7 @@ import { reviewGame } from '../js/review/analysis.js';
 import { buildShow as build, canShow, spoken, sayNames, MOVE } from '../js/rookie/show.js';
 import { PHRASES, Phrasebook, seeded } from '../js/rookie/phrases.js';
 import { openingIdea, sidelines } from '../js/rookie/openingTalk.js';
+import { moveIdea, whyBad, resignReason } from '../js/rookie/why.js';
 import { forSpeech, voiceName, voiceScore } from '../js/look/voice.js';
 import { SAMPLE_PGN } from '../js/ui/reviewRun.js';
 import { CLASSES } from '../js/review/classes.js';
@@ -13,7 +14,7 @@ import { CLASSES } from '../js/review/classes.js';
 await bookReady;
 
 /** A show that comes out the same every time. */
-const buildShow = (review, game, names, { deep = false, seed = 7 } = {}) => build(review, game, names, { deep, book: new Phrasebook(seeded(seed)) });
+const buildShow = (review, game, names, { seed = 7 } = {}) => build(review, game, names, { book: new Phrasebook(seeded(seed)) });
 
 const LONG = `[White "a4_fan"]\n[Black "Smith, Jo"]\n[Result "1/2-1/2"]\n\n1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be2 e5 7. Nb3 Be7 8. O-O O-O 9. Be3 Be6
 10. Qd2 Nbd7 11. a4 Rc8 12. a5 Qc7 13. Rfd1 Rfe8 14. Qe1 Qc6 15. Bf3 Bc4 16. Nc1 h6 17. Rd2 Bf8 1/2-1/2`;
@@ -60,7 +61,11 @@ test('show: moves and names as they are said', () => {
   assertEqual(spoken('R1a3'), 'rook a3');
   assertEqual(spoken('exd5'), 'pawn takes d5');
   assertDeepEqual(sayNames({ w: 'Paul Morphy', b: 'Duke Karl / Count Isouard' }), { w: 'Morphy', b: 'Black' });
-  assertDeepEqual(sayNames({ w: 'Carlsen, Magnus', b: 'bird_99' }), { w: 'Carlsen', b: 'bird_99' });
+  assertDeepEqual(sayNames({ w: 'Carlsen, Magnus', b: 'bird_99' }), { w: 'Carlsen', b: 'Black' });
+  assertDeepEqual(sayNames({ w: 'Stockfish 17.1', b: 'Rookery2 v0.4' }), { w: 'Stockfish', b: 'Rookery2' });
+  assertDeepEqual(sayNames({ w: 'RookeryBot', b: 'maia1' }, { WhiteTitle: 'BOT', BlackTitle: 'BOT' }), { w: 'Rookery', b: 'Maia' });
+  assertDeepEqual(sayNames({ w: 'Trickyfish', b: 'Philidor' }, { Site: 'Chess.com' }), { w: 'White', b: 'Black' });
+  assertDeepEqual(sayNames({ w: 'Philidor', b: 'NN' }), { w: 'Philidor', b: 'Black' });
   assertDeepEqual(sayNames({ w: 'Jo Lee', b: 'Al Lee' }), { w: 'White', b: 'Black' });
   assertEqual(forSpeech('knight a4, but a move'), 'knight A 4, but a move');
 });
@@ -70,7 +75,7 @@ test('show: tells the whole game, whatever the engine thought of it', () => {
     for (const cp of [() => 20, (i) => (i % 3) * 300 - 300, (i) => i * 40, (i) => (i === 9 ? 900 : 0)]) {
       const { game, review } = reviewed(pgn, cp);
       const names = { w: game.headers.White, b: game.headers.Black };
-      for (const seed of [1, 2, 3]) for (const deep of [false, true]) checkShow(buildShow(review, game, names, { deep, seed }), game);
+      for (const seed of [1, 2, 3]) checkShow(buildShow(review, game, names, { seed }), game);
     }
   }
 });
@@ -83,7 +88,7 @@ test('show: every kind of move, anywhere', () => {
       const classification = CLASSES[(i * 5 + shift) % CLASSES.length];
       return { ...m, classification, facts: facts[classification] ?? null };
     });
-    for (const deep of [false, true]) checkShow(buildShow({ ...review, moves }, game, { w: 'Ann', b: 'Bob' }, { deep, seed: shift }), game);
+    checkShow(buildShow({ ...review, moves }, game, { w: 'Ann', b: 'Bob' }, { seed: shift }), game);
   }
 });
 
@@ -96,11 +101,10 @@ test('show: starting positions, single moves, and only finished reviews', () => 
   assert(!canShow({ moves: [...review.moves, { classification: null }] }), 'a move still being checked');
 });
 
-test('show: stops to say what both sides want, more often in a deep dive', () => {
+test('show: stops to say what both sides want', () => {
   const { game, review } = reviewed(LONG);
   const plans = (options) => buildShow(review, game, { w: 'Ann', b: 'Bob' }, options).chapters.filter((c) => c.title.startsWith('The plans'));
   assertEqual(plans({}).length, 1);
-  assert(plans({ deep: true }).length >= 1);
   const show = buildShow(review, game, { w: 'Ann', b: 'Bob' }, { seed: 4 });
   const at = show.chapters.find((c) => c.title.startsWith('The plans')).beat;
   const said = show.beats.slice(at, at + 4).map((b) => b.text.join(' ')).join(' ');
@@ -109,16 +113,15 @@ test('show: stops to say what both sides want, more often in a deep dive', () =>
   assert(starts.size > 2, 'not always the same position');
 });
 
-test('show: the deep dive tours the opening and its sidelines', () => {
+test('show: tours the opening and its sidelines', () => {
   const { game, review } = reviewed(LONG);
-  const deep = buildShow(review, game, { w: 'Ann', b: 'Bob' }, { deep: true });
+  const deep = buildShow(review, game, { w: 'Ann', b: 'Bob' });
   const has = (show, title) => show.chapters.some((c) => c.title === title);
   assert(has(deep, 'The idea of this opening') && has(deep, 'The sidelines'));
-  assert(!has(buildShow(review, game, { w: 'Ann', b: 'Bob' }), 'The sidelines'));
   assert(openingIdea('Ruy Lopez: Exchange Variation').idea && openingIdea('Nothing') === null && openingIdea(null) === null);
   for (const line of ['e4', 'e4 e5 Nf3 Nc6 Bb5 a6', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6', 'd4 d5 c4 e6 Nc3 Nf6', 'c4']) {
     const sans = line.split(' '), tour = sidelines(sans);
-    assert(tour.length >= 3 && tour.length <= 14, `${line}: ${tour.length} sidelines`);
+    assert(tour.length >= 3 && tour.length <= 8, `${line}: ${tour.length} sidelines`);
     assertEqual(new Set(tour.map((s) => s.name)).size, tour.length, `${line}: each name once`);
     tour.forEach((s, i) => {
       const b = new Board();
@@ -146,4 +149,31 @@ test('voice: names and the order of the voices', () => {
   assertEqual(voiceName(v('Google UK English Female')), 'UK English Female');
   assertEqual(voiceName(v('Samantha', 'en_US')), 'Samantha (US)');
   assert(voiceScore(v('Microsoft Hazel')) > voiceScore(v('Microsoft George')));
+});
+
+test('why: what a move does', () => {
+  const idea = (fen, san) => moveIdea(fen, san);
+  assertEqual(idea('r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1', 'Nc7+'), 'attacking the king and the rook on a8 at the same time');
+  assertEqual(idea('4k3/pp3ppp/8/8/8/8/PP3PPP/R5K1 w - - 0 1', 'Rd1'), 'taking over the open d-file');
+  assertEqual(idea('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1', 'O-O'), 'getting the king to safety');
+  assertEqual(idea('4k3/8/8/3p4/8/8/8/3RK3 w - - 0 1', 'Rxd5'), 'winning the pawn on d5');
+  assertEqual(idea('4k3/8/8/8/8/8/8/4K3 w - - 0 1', 'Qh5'), null);
+});
+
+test('why: every kind of mistake gets a reason', () => {
+  const why = (pgn, best, reply, extra = {}) => {
+    const game = parsePgn(pgn), mv = game.moves[game.moves.length - 1];
+    return whyBad({ color: mv.color, san: mv.san, uci: mv.uci, bestSan: best[0], bestPvSan: best, facts: null, ...extra }, reply, mv.fenBefore, mv.fenAfter).join(' ');
+  };
+  assertEqual(why('1. e4 e5 2. Nf3 Nf6 3. Nc3 Bc5 4. Nxe5 d6 5. Nxf7', ['Nf3'], ['Kxf7']), 'Now Black simply takes the knight on f7. Nothing protects it there.');
+  assertEqual(why('1. f3 e5 2. g4', ['e4'], ['Qh4#'], { facts: { why: 'it allows mate in 1' } }), 'It lets Black give checkmate in 1, starting with queen h4.');
+  assertEqual(why('1. e4 d5 2. exd5 Qxd5 3. a3', ['Nc3', 'Qd8'], ['Qe5+']).includes('undefined'), false);
+  assert(/^It passes up a queen's worth/.test(why('1. e4 e5 2. Nf3 Qg5 3. a3', ['Nxg5'], ['Qd8'])));
+  const quiet = why('1. e4 e5 2. a3', ['Nf3', 'Nc6'], ['Nf6']);
+  assert(quiet.length > 20 && /^[A-Z].*\.$/.test(quiet), quiet);
+});
+
+test('why: giving up', () => {
+  assertEqual(resignReason('4k3/8/8/8/8/8/8/3QK3 b - - 0 1', 'b'), 'Black is down a queen and has nothing left to attack with');
+  assertEqual(resignReason('4k3/8/8/8/8/8/8/3QK3 b - - 0 1', 'b', 6), 'it\'s mate in three and nothing stops it');
 });

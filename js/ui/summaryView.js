@@ -39,7 +39,7 @@ function countButton(n, cls, color) {
 
 export function renderSummary() {
   const { w, b } = S.review.players;
-  $('tvBtns').hidden = !canShow(S.review);
+  $('tvBtn').hidden = !canShow(S.review);
   $('accCards').innerHTML = accuracyCard('w') + accuracyCard('b');
   $('rookieNotes').innerHTML = notesHtml();
   $('classTable').innerHTML = `<thead><tr><th>${esc(nameOf('w'))}</th><th></th><th>${esc(nameOf('b'))}</th></tr></thead><tbody>`

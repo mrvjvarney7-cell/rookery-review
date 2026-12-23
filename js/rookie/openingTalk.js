@@ -1,4 +1,4 @@
-// openingTalk.js - what Rookie knows about openings, for RookieTV's deep dive: the idea of each
+// openingTalk.js - what Rookie knows about openings, for RookieTV: the idea of each
 // opening, what both sides want, and the sidelines (from the opening book, review/openings.js).
 //
 //   openingIdea('Ruy Lopez: Exchange Variation') -> {idea, w, b} | null
@@ -122,7 +122,7 @@ function shortName(name) {
   return /^[A-Z]\S*('s|s') /.test(said) && !/^(King's|Queen's|Bishop's)/.test(said) ? said : `the ${said}`;
 }
 
-const MOST = 14;            // sidelines in one tour
+const MOST = 8;            // sidelines in one tour
 const PER_FAMILY_CHOICE = 3;  // other openings mentioned at one early move
 
 /** The named sidelines around the opening moves `sans`, in the order they come up. The ones
@@ -150,8 +150,10 @@ export function sidelines(sans) {
     }
     here.slice(0, PER_FAMILY_CHOICE).forEach((b) => add(others, at, { ...b, sans: b.sans.slice(0, 4) }, true));
   }
-  const bySize = (a, b) => b.size - a.size;
-  const kept = own.sort(bySize).slice(0, MOST);
-  kept.push(...others.sort(bySize).slice(0, Math.min(4, MOST - kept.length)));
+  // The well-covered ones first, and the ones there is something to say about.
+  const worth = (s) => s.size + (s.about ? 4 : 0);
+  const bySize = (a, b) => worth(b) - worth(a);
+  const kept = own.sort(bySize).slice(0, MOST - Math.min(2, others.length));
+  kept.push(...others.sort(bySize).slice(0, Math.min(3, MOST - kept.length)));
   return kept.sort((a, b) => a.at - b.at || b.size - a.size);
 }
