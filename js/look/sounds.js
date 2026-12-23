@@ -1,6 +1,7 @@
 // sounds.js - move sounds, synthesised with the Web Audio API (no audio files to download).
 //
-//   playMoveSound(san, { gameOver })   picks move / capture / check / castle / promote / end
+//   playMoveSound(san, { gameOver })   picks move / capture / check / castle / promote / mate / end
+//   playMateStep(plies, delay)       the note after a move that leaves mate in `plies` half-moves
 //   playSound('brilliant' | 'great' | 'mistake' | 'blunder')   reaction stings
 //   isSoundOn(), setSoundOn(bool)      remembered with the other settings (settings.js)
 
@@ -73,8 +74,35 @@ const SOUNDS = {
   great: (t) => { tone(t, 659, 0.22, 0.08, 'sine'); tone(t + 0.09, 988, 0.3, 0.07, 'sine'); },
   mistake: (t) => { tone(t, 494, 0.2, 0.07, 'triangle'); tone(t + 0.12, 415, 0.3, 0.06, 'triangle'); },
   blunder: (t) => { tone(t, 330, 0.5, 0.1, 'sawtooth', 150); tone(t + 0.02, 165, 0.55, 0.08, 'sine', 80); },
+  mate: (t) => { [587, 740, 880, 1175].forEach((f, i) => tone(t + i * 0.06, f, 1.1, 0.09)); tone(t, 147, 1.2, 0.14, 'sine'); },
   end: (t) => { tone(t, 392, 0.7, 0.09); tone(t + 0.06, 494, 0.7, 0.08); tone(t + 0.12, 587, 0.8, 0.08); },
 };
+
+// The countdown to mate climbs D harmonic minor, one note per move, up to the C sharp that
+// mate itself (SOUNDS.mate) resolves into D major. First: mate in 1; last: mate in 10 or more.
+const MATE_NOTES = [1109, 932, 880, 784, 698, 659, 587, 554, 466, 440];
+
+/** The note for mate in `plies` half-moves: {freq, gain, n: mate in n moves, reply}. After the
+ *  defender's move (reply) it is an octave lower and softer. */
+export function mateNote(plies) {
+  const n = Math.ceil(plies / 2), reply = plies % 2 === 1;
+  const i = Math.min(n, MATE_NOTES.length) - 1;
+  const gain = 0.12 - 0.007 * i;
+  return { freq: MATE_NOTES[i] / (reply ? 2 : 1), gain: reply ? gain * 0.7 : gain, n, reply };
+}
+
+export function playMateStep(plies, delay = 0) {
+  if (!isSoundOn() || !(plies > 0)) return;
+  const a = audio();
+  if (!a) return;
+  const { freq, gain, n, reply } = mateNote(plies);
+  const t = a.currentTime + 0.01 + delay;
+  try {
+    tone(t, freq, 0.45, gain);
+    if (!reply) tone(t, freq / 2, 0.55, gain * 0.6, 'sine');
+    if (!reply && n <= 3) tone(t + 0.11, freq, 0.4, gain * 0.6);   // an echo: nearly there
+  } catch { /* audio unavailable */ }
+}
 
 export function playSound(kind) {
   if (!isSoundOn() || !SOUNDS[kind]) return;
@@ -92,5 +120,5 @@ export function playMoveSound(san, { gameOver = false } = {}) {
   else if (s.includes('x')) kind = 'capture';
   if (s.includes('+') || s.includes('#')) kind = 'check';
   playSound(kind);
-  if (gameOver || s.includes('#')) setTimeout(() => playSound('end'), 220);
+  if (gameOver || s.includes('#')) setTimeout(() => playSound(s.includes('#') ? 'mate' : 'end'), 220);
 }

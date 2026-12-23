@@ -12,6 +12,7 @@ import { retryOwnsMove, retryMove, syncRetry } from './retry.js';
 import { renderMoveHighlight, renderVariation, renderOpening, renderNavState } from './moveList.js';
 import { scheduleLive, renderEngineLines } from './live.js';
 import { renderExplain } from './explainView.js';
+import { soundMateMove, dropMateSound } from './mateSound.js';
 import { atPlayEnd, addMove } from './playMode.js';
 import { $ } from './dom.js';
 
@@ -19,8 +20,11 @@ let lastRenderedFen = null;
 
 /** Sound and reaction when the board just moved forward by exactly one move. */
 function announceMove(fen, last) {
-  if (!last || last.fenBefore !== lastRenderedFen || fen === lastRenderedFen) return;
+  if (fen === lastRenderedFen) return;
+  dropMateSound();
+  if (!last || last.fenBefore !== lastRenderedFen) return;
   playMoveSound(last.san, { gameOver: !!new Board(fen).outcome() });
+  soundMateMove(fen, last);
   if (last.cls) react(last.cls, { rookieEl: rookieEl(), board: stage.board, square: last.to });
 }
 

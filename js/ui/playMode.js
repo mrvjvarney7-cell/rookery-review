@@ -21,6 +21,7 @@ import { fenAtPly, isExploring, totalPlies } from './position.js';
 import { render, renderReviewed, setTab } from './nav.js';
 import { setEngineStatus } from './live.js';
 import { clearRetry } from './retry.js';
+import { mateScoreArrived } from './mateSound.js';
 import { rookieEl } from './coach.js';
 import { buildMoveList } from './moveList.js';
 import { renderSummary } from './summaryView.js';
@@ -184,5 +185,6 @@ function reactTo(ply) {
 function onChecked(i) {
   rebuild();
   renderReviewed();
+  mateScoreArrived(S.review.moves[i - 1]?.classification);
   reactTo(i);
 }

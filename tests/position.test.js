@@ -13,7 +13,7 @@ test('position: shown position along the game', () => {
   assertEqual(lastMove(S), null);
   S.ply = 2;
   assertEqual(currentFen(S), game.moves[1].fenAfter);
-  assertDeepEqual(lastMove(S), { from: 'e7', to: 'e5', san: 'e5', fenBefore: game.moves[1].fenBefore, cls: null });
+  assertDeepEqual(lastMove(S), { from: 'e7', to: 'e5', san: 'e5', uci: 'e7e5', fenBefore: game.moves[1].fenBefore, cls: null });
   assertEqual(currentFen({ ...initialGameState() }), STARTPOS, 'no game: start position');
 });
 

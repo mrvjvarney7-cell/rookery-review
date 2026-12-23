@@ -27,17 +27,17 @@ export function currentFen(S) {
   return S.game ? fenAtPly(S.game, S.ply) : STARTPOS;
 }
 
-/** The move that led to the shown position: {from, to, san, fenBefore, cls} (cls only for
+/** The move that led to the shown position: {from, to, san, uci, fenBefore, cls} (cls only for
  *  reviewed game moves), or null at the start. */
 export function lastMove(S) {
   if (isExploring(S)) {
     const ex = S.explore, m = ex.line[ex.idx - 1];
     const fenBefore = ex.idx > 1 ? ex.line[ex.idx - 2].fen : fenAtPly(S.game, ex.branch);
-    return { from: m.from, to: m.to, san: m.san, fenBefore, cls: null };
+    return { from: m.from, to: m.to, san: m.san, uci: m.uci, fenBefore, cls: null };
   }
   if (!S.game || S.ply === 0) return null;
   const m = S.game.moves[S.ply - 1];
-  return { from: m.from, to: m.to, san: m.san, fenBefore: m.fenBefore, cls: S.review?.moves[S.ply - 1]?.classification ?? null };
+  return { from: m.from, to: m.to, san: m.san, uci: m.uci, fenBefore: m.fenBefore, cls: S.review?.moves[S.ply - 1]?.classification ?? null };
 }
 
 /** Score of game position i: the review's once it exists, else the one streamed so far. */

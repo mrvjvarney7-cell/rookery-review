@@ -20,6 +20,13 @@ export function mateWinner(s) {
   return s.mate > 0 ? 'w' : 'b';
 }
 
+/** Half-moves until mate with `turn` ('w' | 'b') to move, 0 once it is mate; null without one. */
+export function pliesToMate(s, turn) {
+  if (!isMateScore(s)) return null;
+  if (s.mate === 0) return 0;
+  return 2 * Math.abs(s.mate) - (mateWinner(s) === turn ? 1 : 0);
+}
+
 /** White's winning chances (0-100) for a centipawn score (Lichess's curve). */
 export function cpToWin(cp) {
   const c = Math.max(-1000, Math.min(1000, cp));

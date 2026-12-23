@@ -9,6 +9,7 @@ import { currentFen, isExploring, scoreAt, terminalAt } from './position.js';
 import { retryInProgress } from './retry.js';
 import { renderEvalBar, renderArrows } from './boardPanel.js';
 import { renderCoach } from './coach.js';
+import { mateScoreArrived } from './mateSound.js';
 import { renderExplain } from './explainView.js';
 import { $, esc, chip, toast, errMsg } from './dom.js';
 
@@ -79,6 +80,7 @@ async function startLive(fen) {
 }
 
 function onLiveUpdate() {
+  mateScoreArrived();
   renderEngineLines();
   renderExplain();
   if (isExploring(S)) { renderEvalBar(); renderCoach(); renderArrows(); }
