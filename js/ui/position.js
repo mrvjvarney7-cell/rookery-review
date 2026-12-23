@@ -67,6 +67,26 @@ export function pushLine(S, entry) {
 }
 
 /** Name and rating of a player from PGN headers. */
+const START_COUNT = { P: 8, N: 2, B: 2, R: 2, Q: 1 };
+
+/** What `color` has taken, as piece letters, cheapest first: "PPN". Counted from the board, so
+ *  it is right in side lines too; a pawn that promoted is not a pawn taken. */
+export function takenBy(color, fen, startFen) {
+  const count = (f) => {
+    const n = {};
+    for (const ch of f.split(' ')[0]) if (/[a-z]/i.test(ch) && (ch === ch.toUpperCase()) === (color === 'b')) n[ch.toUpperCase()] = (n[ch.toUpperCase()] ?? 0) + 1;
+    return n;
+  };
+  const had = startFen ? count(startFen) : START_COUNT, has = count(fen);
+  let promoted = 0, out = '';
+  for (const t of 'NBRQ') {
+    const gone = (had[t] ?? 0) - (has[t] ?? 0);
+    if (gone < 0) promoted -= gone;
+    out += t.repeat(Math.max(0, gone));
+  }
+  return 'P'.repeat(Math.max(0, (had.P ?? 0) - (has.P ?? 0) - promoted)) + out;
+}
+
 export function playerInfo(headers, color) {
   const h = headers || {};
   let name = color === 'w' ? h.White : h.Black;

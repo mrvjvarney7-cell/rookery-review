@@ -1,7 +1,7 @@
 import { test, assert, assertEqual, assertDeepEqual } from './harness.js';
 import { parsePgn } from '../js/chess/pgn.js';
 import { STARTPOS } from '../js/chess/chess.js';
-import { initialGameState, isExploring, currentFen, lastMove, pushLine, cursorPly, scoreAt, playerInfo } from '../js/ui/position.js';
+import { initialGameState, isExploring, currentFen, lastMove, pushLine, cursorPly, scoreAt, playerInfo, takenBy } from '../js/ui/position.js';
 
 const game = parsePgn('1. e4 e5 2. Nf3 Nc6 *');
 const fresh = () => ({ ...initialGameState(), game });
@@ -15,6 +15,20 @@ test('position: shown position along the game', () => {
   assertEqual(currentFen(S), game.moves[1].fenAfter);
   assertDeepEqual(lastMove(S), { from: 'e7', to: 'e5', san: 'e5', uci: 'e7e5', fenBefore: game.moves[1].fenBefore, cls: null });
   assertEqual(currentFen({ ...initialGameState() }), STARTPOS, 'no game: start position');
+});
+
+test('position: the pieces each side has taken', () => {
+  const after = (pgn) => parsePgn(pgn).moves.at(-1).fenAfter;
+  assertEqual(takenBy('w', STARTPOS, STARTPOS), '');
+  const fen = after('1. e4 d5 2. exd5 Qxd5 3. Nc3 Qxg2 4. Bxg2 *');
+  assertEqual(takenBy('w', fen, STARTPOS), 'PQ');
+  assertEqual(takenBy('b', fen, STARTPOS), 'PP');
+  // White took a pawn, a pawn and a rook on the way to a second queen; no pawn of theirs was taken.
+  const promoted = after('1. e4 d5 2. exd5 c6 3. dxc6 Nf6 4. cxb7 Nd5 5. bxa8=Q *');
+  assertEqual(takenBy('w', promoted, STARTPOS), 'PPPR');
+  assertEqual(takenBy('b', promoted, STARTPOS), '');
+  // From a set-up position only what was taken since counts.
+  assertEqual(takenBy('b', '4k3/8/8/8/8/8/8/4K3 w - - 0 1', '4k3/8/8/8/8/8/3P4/4K3 w - - 0 1'), 'P');
 });
 
 test('position: playing the game move steps along; another move starts a side line', () => {

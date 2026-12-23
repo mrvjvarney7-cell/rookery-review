@@ -21,14 +21,12 @@ import { pliesToMate, povWin } from '../engine/score.js';
 import { SIDE, other, joinList } from '../chess/words.js';
 import { moveLoss, rookieNotes } from './rookie.js';
 import { explainPosition } from './explain.js';
-import { spoken, sayNames } from './spoken.js';
+import { MOVE, spoken, sayNames } from './spoken.js';
 import { moveIdea, whyBad, features, resignReason, brief } from './why.js';
 import { Phrasebook } from './phrases.js';
 import { openingIdea, sidelines } from './openingTalk.js';
 
-export { spoken, sayNames };
-
-export const MOVE = '◆';    // in a beat's text: the next move is made as these words are said
+export { MOVE, spoken, sayNames };
 
 const GROUP = 6;            // most quiet moves between two looks at the position
 const THINK = 4000;
@@ -401,31 +399,41 @@ class Script {
   error(m) {
     const X = this.who(m.color), at = m.ply - 1, loss = moveLoss(m), mv = this.game.moves[at];
     const replies = (this.review.moves[m.ply]?.bestPvSan ?? []).slice(0, 6);
-    let why = whyBad(m, replies, mv.fenBefore, mv.fenAfter).map((t) => this.named(t));
+    const reason = whyBad(m, replies, mv.fenBefore, mv.fenAfter), all = reason.text.map((t) => this.named(t));
+    let { why, line } = this.toShow(reason, m);
     const next = this.review.moves[m.ply];
     if (next && this.puzzles.has(next.ply)) {     // the viewer is about to be asked for the answer
-      this.after = why;
+      this.after = { all, reason, m };
+      line = null;
       why = [this.pick('hidden', m.color)];
     }
     const reply = this.answer(m), news = this.news(m.ply);
     this.checkNews(at);
     const big = loss >= 25 || m.classification === 'blunder', showBest = this.whatIfs.has(m.ply);
     const better = () => {
-      const said = why.join(' ').toLowerCase().includes(brief(m.bestSan).toLowerCase());      // already named in the reason
+      const said = all.join(' ').toLowerCase().includes(brief(m.bestSan).toLowerCase());      // already named in the reason
       return said ? '' : cap(this.pick('better2', null, { n: brief(m.bestSan) }).replace(/\.$/, `${this.betterIdea(m)}.`));
     };
     if (m.classification === 'inaccuracy') {
-      this.beat(at, [reply, `${does(X, m.san)}, ${this.pick('mehTail')}.`, ...why, m.bestSan ? better() : '', news], { plies: 1 });
+      this.beat(at, [reply, `${does(X, m.san)}, ${this.pick('mehTail')}.`, ...why, ...(line ? [] : [m.bestSan ? better() : '', news])], { plies: 1 });
+      if (line) {
+        this.beat(m.ply, line.say, { line });
+        this.beat(m.ply, [m.bestSan ? better() : '', news]);
+      }
       return;
     }
     if (big) this.chapter(`${X}'s ${{ blunder: 'blunder', miss: 'missed chance', mistake: 'mistake' }[m.classification]}`);
     if (big && !reply && showBest) this.beat(at, [this.pick('uhoh', m.color)]);
     const [a, b] = [m.winBefore, m.winAfter].map((w) => Math.round(povWin(w, m.color)));
+    const after = [!showBest && m.bestSan ? better() : '', loss >= 25 ? this.pick('drop', m.color, { a, b }) : news];
     this.beat(at, [reply, big ? `${does(X, m.san)}.` : `${does(X, m.san)}, ${this.pick(m.classification === 'miss' ? 'missTail' : 'mistakeTail')}.`,
-      big ? this.pick(m.classification, m.color) : '', ...why, !showBest && m.bestSan ? better() : '',
-      loss >= 25 ? this.pick('drop', m.color, { a, b }) : news], { plies: 1 });
+      big ? this.pick(m.classification, m.color) : '', ...why, ...(line ? [] : after)], { plies: 1 });
+    if (line) {
+      this.beat(m.ply, line.say, { line });
+      this.beat(m.ply, after);
+    }
     if (showBest) this.shouldHave(m);
-    const ask = why.join(' ').includes(brief(replies[0] ?? '-')) || /simply takes/.test(why.join(' ')) ? '' : this.ask(m);
+    const ask = all.join(' ').includes(brief(replies[0] ?? '-')) || /simply takes/.test(all.join(' ')) ? '' : this.ask(m);
     if (ask) this.beat(m.ply, [ask]);
   }
 
@@ -449,11 +457,32 @@ class Script {
       this.pick('think')], { wait: THINK, mood: 'great' });
   }
 
+  /** Whether the game goes on with exactly these moves from `ply`. */
+  follows(ply, sans) { return sans.every((san, k) => this.review.moves[ply + k]?.san === san); }
+
+  /** The reason for an error: `why` to say over the board, and the `line` to play out, if there
+   *  is one. Not when the game itself is about to show it. */
+  toShow({ text, line }, m) {
+    const named = (list) => list.map((t) => this.named(t));
+    if (!line) return { why: named(text), line: null };
+    if (this.follows(m.ply, line.sans)) return { why: named(line.soon ? [...text.slice(0, line.at), line.soon] : text), line: null };
+    return { why: named(text.slice(0, line.at)), line: { sans: line.sans, score: m.scoreAfter, say: named(line.say) } };
+  }
+
   /** The reason for the last error, held back until the answer has been played. */
   held(ply) {
-    const why = this.after;
+    if (!this.after) return;
+    const { all, reason: { line }, m } = this.after;
     this.after = null;
-    if (why) this.beat(ply, [this.pick('point'), ...why]);
+    const [seen, ...sans] = line?.sans ?? [];
+    // The first move of the line has just been played: go on from there, if there is more to see.
+    const more = line?.rest && this.review.moves[ply - 1].san === seen && !this.follows(ply, sans);
+    if (!more) {
+      const soon = line?.soon && this.follows(ply - 1, line.sans);
+      this.beat(ply, [this.pick('point'), ...(soon ? [...all.slice(0, line.at), this.named(line.soon)] : all)]);
+      return;
+    }
+    this.beat(ply, [this.pick('point'), ...all.slice(0, line.at), ...line.rest.map((t) => this.named(t))], { line: { sans, score: m.scoreAfter } });
   }
 
   brilliant(m) {

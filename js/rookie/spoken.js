@@ -6,6 +6,9 @@
 import { PIECE_NAME } from '../chess/chess.js';
 import { SIDE } from '../chess/words.js';
 
+/** In a line of the show: the next move is made on the board as these words are said. */
+export const MOVE = '◆';
+
 /** A move as it is said aloud: "knight takes f7, check". */
 export function spoken(san) {
   const check = san.endsWith('#') ? ', checkmate' : san.endsWith('+') ? ', check' : '';

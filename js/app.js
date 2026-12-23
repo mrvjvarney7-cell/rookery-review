@@ -28,7 +28,7 @@ import { loadGames } from './ui/gamesView.js';
 import { startRetry, onCoachClick } from './ui/retry.js';
 import { scheduleLive, stopLive } from './ui/live.js';
 import { bindExplainHover } from './ui/explainView.js';
-import { renderArrows, lineArrow, renderDrawButtons, toggleDrawing } from './ui/boardPanel.js';
+import { renderPlayers, renderArrows, lineArrow, renderDrawButtons, toggleDrawing } from './ui/boardPanel.js';
 import { renderNavState } from './ui/moveList.js';
 import { nextOfClass } from './ui/summaryView.js';
 import { $, keepLayoutInWindow } from './ui/dom.js';
@@ -180,7 +180,7 @@ function onKey(e) {
 function boot() {
   keepLayoutInWindow();
   createStage();
-  initThemes($('themeBtn'), { onPieceSet: (set) => stage.board.setPieceSet(set) });
+  initThemes($('themeBtn'), { onPieceSet: (set) => { stage.board.setPieceSet(set); renderPlayers(); } });
   drawIcons();
   bindStartScreen();
   bindReviewScreen();

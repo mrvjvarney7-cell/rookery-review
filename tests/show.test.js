@@ -186,7 +186,7 @@ test('why: pressure needs more than one attacker to be worth a remark', () => {
 test('why: every kind of mistake gets a reason', () => {
   const why = (pgn, best, reply, extra = {}) => {
     const game = parsePgn(pgn), mv = game.moves[game.moves.length - 1];
-    return whyBad({ color: mv.color, san: mv.san, uci: mv.uci, bestSan: best[0], bestPvSan: best, facts: null, ...extra }, reply, mv.fenBefore, mv.fenAfter).join(' ');
+    return whyBad({ color: mv.color, san: mv.san, uci: mv.uci, bestSan: best[0], bestPvSan: best, facts: null, ...extra }, reply, mv.fenBefore, mv.fenAfter).text.join(' ');
   };
   assertEqual(why('1. e4 e5 2. Nf3 Nf6 3. Nc3 Bc5 4. Nxe5 d6 5. Nxf7', ['Nf3'], ['Kxf7']), 'Now Black simply takes the knight on f7. Nothing protects it there.');
   assertEqual(why('1. f3 e5 2. g4', ['e4'], ['Qh4#'], { facts: { why: 'it allows mate in 1' } }), 'It lets Black give checkmate in 1, starting with queen h4.');
@@ -194,6 +194,18 @@ test('why: every kind of mistake gets a reason', () => {
   assert(/^It passes up a queen's worth/.test(why('1. e4 e5 2. Nf3 Qg5 3. a3', ['Nxg5'], ['Qd8'])));
   const quiet = why('1. e4 e5 2. a3', ['Nf3', 'Nc6'], ['Nf6']);
   assert(quiet.length > 20 && /^[A-Z].*\.$/.test(quiet), quiet);
+});
+
+test('why: the moves that punish a mistake can be shown on the board', () => {
+  const why = (pgn, best, reply, facts = null) => {
+    const game = parsePgn(pgn), mv = game.moves[game.moves.length - 1];
+    return whyBad({ color: mv.color, san: mv.san, uci: mv.uci, bestSan: best[0], bestPvSan: best, facts }, reply, mv.fenBefore, mv.fenAfter).line;
+  };
+  const mate = why('1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6', ['g6'], ['Qxf7#'], { why: 'it allows mate in 1' });
+  assertEqual(mate.say.join(' '), 'It lets White give checkmate in 1. ◆Queen takes f7, checkmate.');
+  const fork = why('1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. O-O', ['Bxf7+'], ['Qxe5', 'c3', 'Ne6', 'd4']);
+  assertEqual(fork.say[0], 'Now Black ◆simply takes the knight on e5.');
+  for (const l of [mate, fork]) assertEqual(l.say.join('').split(MOVE).length - 1, l.sans.length);
 });
 
 test('why: giving up', () => {

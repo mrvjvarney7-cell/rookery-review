@@ -1,11 +1,14 @@
 // boardPanel.js - what surrounds the board: the player bars, the arrows and the eval bar.
 
-import { Board } from '../chess/chess.js';
+import { Board, PIECE_NAME } from '../chess/chess.js';
+import { joinList } from '../chess/words.js';
 import { winPct, formatScore, formatBarScore } from '../engine/score.js';
 import { NO_BETTER_MOVE } from '../review/classes.js';
 import { uiIcon } from '../look/icons.js';
+import { pieceUrl } from '../look/pieces.js';
+import { getSetting } from '../look/settings.js';
 import { S, stage } from './state.js';
-import { currentFen, isExploring, scoreAt, terminalAt, playerInfo } from './position.js';
+import { currentFen, isExploring, scoreAt, terminalAt, playerInfo, takenBy } from './position.js';
 import { retryInProgress } from './retry.js';
 import { $, esc, toast } from './dom.js';
 
@@ -16,6 +19,17 @@ const uciArrow = (uci) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
 /** Headers of the game being reviewed, or of the pasted PGN before a review. */
 export const shownHeaders = () => (S.game || S.preview)?.headers || {};
 
+/** The pieces a side has taken, in the chosen piece set; pieces of a kind overlap. */
+function takenHtml(color) {
+  const taken = takenBy(color, currentFen(S), S.game?.startFen);
+  if (!taken) return '';
+  const theirs = color === 'w' ? 'b' : 'w', kinds = [...new Set(taken)];
+  const count = (t) => taken.split(t).length - 1;
+  const said = joinList(kinds.map((t) => `${count(t)} ${PIECE_NAME[t]}${count(t) > 1 ? 's' : ''}`));
+  return `<span class="ptaken ${theirs}" role="img" aria-label="Taken: ${said}" title="Taken: ${said}">${kinds.map((t) =>
+    `<span>${`<img src="${pieceUrl(theirs + t, getSetting('set'))}" alt="">`.repeat(count(t))}</span>`).join('')}</span>`;
+}
+
 export function renderPlayers() {
   const diff = new Board(currentFen(S)).material('w');
   const bar = (color) => {
@@ -24,6 +38,7 @@ export function renderPlayers() {
     const acc = S.review?.players[color].accuracy;
     return `<span class="pavatar ${color}">${color === 'w' ? '♔' : '♚'}</span><span class="pname">${esc(name)}</span>`
       + (elo ? `<span class="pelo">(${esc(elo)})</span>` : '')
+      + takenHtml(color)
       + (mat > 0 ? `<span class="pmat">+${mat}</span>` : '')
       + '<span class="spacer"></span>'
       + (typeof acc === 'number' ? `<span class="pacc ${color}" title="Accuracy">${acc.toFixed(1)}</span>` : '');

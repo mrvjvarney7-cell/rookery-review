@@ -4,7 +4,8 @@
 //
 //   moveIdea(fen, move, line)  what it does: 'taking over the open e-file' | null. `line`: the
 //                        engine's moves after it, so that a capture is only called a win if it is one
-//   whyBad(m, reply, fenBefore, fenAfter)  sentences on what is wrong with the move `m`
+//   whyBad(m, replies, fenBefore, fenAfter)  what is wrong with the move `m`: {text: sentences,
+//                        line: null | {at, sans, say, rest}, the same told while the moves are shown}
 //   sayReason(r)         an explain.js reason in a short spoken sentence
 //   resignReason(fen, loser, plies)  why there is nothing left to play for
 //
@@ -14,7 +15,7 @@ import { Board, PIECE_NAME, PIECE_VALUE, gamePhase } from '../chess/chess.js';
 import { SIDE, other, joinList, num } from '../chess/words.js';
 import { exchangeInfo } from '../review/exchange.js';
 import { explainPosition } from './explain.js';
-import { spoken } from './spoken.js';
+import { MOVE, spoken } from './spoken.js';
 
 const FILES = 'abcdefgh';
 const value = (t) => (t === 'K' ? 100 : PIECE_VALUE[t]);
@@ -32,6 +33,9 @@ export function amount(n) {
   return n < 1.5 ? 'a pawn' : n < 2.5 ? 'about two pawns\' worth of material' : n < 3.5 ? 'a piece'
     : n < 5.5 ? 'a rook\'s worth of material' : n < 7.5 ? 'a pile of material' : 'a queen\'s worth of material';
 }
+
+/** The material on the board after `sans` from `fen`, for `c`, against the start. */
+const tally = (fen, sans, c) => play(fen, sans).material(c) - new Board(fen).material(c);
 
 /** Material `c` ends up ahead or behind after `sans` from `fen`, against the start. Captures
  *  still hanging at the end are played out. After a quiet last move they may be protected by a
@@ -180,9 +184,21 @@ const play = (fen, sans) => { const b = new Board(fen); for (const s of sans) if
  *  the position. `replies`: the engine's line after it (SAN). At least one is returned. */
 export function whyBad(m, replies, fenBefore, fenAfter) {
   const c = m.color, o = other(c), X = SIDE[c], Y = SIDE[o], out = [];
+  const plain = (text) => ({ text, line: null });
+  /** `sans`, the engine's moves from here, are what `text[at]` and on is about. `say` tells it
+   *  move by move, `rest` tells it when the first of them has been seen already, and `soon`
+   *  is enough when the game itself is about to go that way. */
+  const shown = (text, at, sans, say, rest = null, soon = null) => ({ text, line: { at, sans, say, rest, soon } });
+  const listed = (sans) => joinList(sans.map((x) => MOVE + inWords(x)));
   const reply = replies[0], mates = m.facts?.why && /^it (allows|misses) mate in (\d+)/.exec(m.facts.why);
-  if (mates?.[1] === 'allows') return [`It lets ${Y} give checkmate in ${mates[2]}${reply ? `, starting with ${brief(reply)}` : ''}.`];
-  if (mates) return [`There was a checkmate in ${mates[2]} here${m.bestSan ? `, starting with ${brief(m.bestSan)}` : ''}.`];
+  if (mates?.[1] === 'allows') {
+    const text = [`It lets ${Y} give checkmate in ${mates[2]}${reply ? `, starting with ${brief(reply)}` : ''}.`];
+    const end = replies.findIndex((x) => x.endsWith('#')) + 1, sans = replies.slice(0, end);
+    if (!end) return plain(text);
+    return shown(text, 0, sans, [`It lets ${Y} give checkmate in ${mates[2]}.`, `${sentence(listed(sans))}.`],
+      end > 1 ? [`Next comes ${listed(sans.slice(1))}.`] : null, `And ${Y} finds the checkmate. Watch.`);
+  }
+  if (mates) return plain([`There was a checkmate in ${mates[2]} here${m.bestSan ? `, starting with ${brief(m.bestSan)}` : ''}.`]);
   const played = swing(fenBefore, [m.san, ...replies], c), best = m.bestPvSan.length ? swing(fenBefore, m.bestPvSan, c) : 0;
 
   if (played <= -1 && best - played >= 1 && reply) {
@@ -197,17 +213,29 @@ export function whyBad(m, replies, fenBefore, fenAfter) {
       } else if (!after.attackers(hit.to, c).length) out.push('Nothing protects it there.');
       else if (hit.to === m.uci.slice(2, 4)) out.push('It isn\'t safe on that square.');
     } else if (replies.length > 2) {
-      out.push(`It runs into ${brief(reply)}${idea ? `, ${idea}` : ''}. Then come ${joinList(replies.slice(1, 4).map(brief))}, and when the dust settles ${Y} has won ${amount(-played)}.`);
-    } else out.push(`After ${brief(reply)}${idea ? `, ${idea}` : ''}, ${Y} wins ${amount(-played)}.`);
-    return out;
+      // As many moves as it takes for the board to show what was won.
+      let n = 3;
+      while (n < replies.length && Math.abs(tally(fenBefore, [m.san, ...replies.slice(0, n)], c) - played) > 0.5) n++;
+      const sans = replies.slice(0, n), why = idea ? `, ${idea}` : '';
+      const end = `and when the dust settles ${Y} has won ${amount(-played)}.`;
+      return shown([`It runs into ${brief(reply)}${why}. Then come ${joinList(sans.slice(1).map(brief))}, ${end}`], 0, sans,
+        [`It runs into ${MOVE}${inWords(reply)}${why}.`, `Then come ${listed(sans.slice(1))}, ${end}`],
+        [`Next come ${listed(sans.slice(1))}, ${end}`], `Watch the next few moves: ${Y} comes out ${amount(-played)} ahead.`);
+    } else {
+      const why = idea ? `, ${idea}` : '';
+      return shown([`After ${brief(reply)}${why}, ${Y} wins ${amount(-played)}.`], 0, replies.slice(0, 1), [`After ${MOVE}${inWords(reply)}${why}, ${Y} wins ${amount(-played)}.`]);
+    }
+    return shown(out, 0, [reply], out.map((t) => t.replace('simply takes', `${MOVE}simply takes`)));
   }
   if (best >= 1 && best - played >= 1) {
-    return [`It passes up ${amount(best - Math.max(played, 0))}. ${sentence(brief(m.bestSan))} ${/x/.test(m.bestSan) ? 'was there for the taking' : 'would have won it'}.`];
+    return plain([`It passes up ${amount(best - Math.max(played, 0))}. ${sentence(brief(m.bestSan))} ${/x/.test(m.bestSan) ? 'was there for the taking' : 'would have won it'}.`]);
   }
 
   // A reply that hits something big is the reason, whatever comes of it.
   const strong = reply && moveIdea(fenAfter, reply, replies.slice(1));
-  if (/^winning|at the same time|attacking the (queen|rook)|and hitting/.test(strong || '')) return [`It runs straight into ${brief(reply)}, ${strong}.`];
+  if (/^winning|at the same time|attacking the (queen|rook)|and hitting/.test(strong || '')) {
+    return shown([`It runs straight into ${brief(reply)}, ${strong}.`], 0, [reply], [`It runs straight into ${MOVE}${inWords(reply)}, ${strong}.`]);
+  }
 
   // A knight or bishop sent home again has wasted its moves.
   const [from, to] = [m.uci.slice(0, 2), m.uci.slice(2, 4)], moved = new Board(fenBefore).pieceAt(from)[1];
@@ -220,13 +248,13 @@ export function whyBad(m, replies, fenBefore, fenAfter) {
     const now = features(play(fenAfter, replies.slice(0, 1)).fen()), then = features(play(fenBefore, m.bestPvSan.slice(0, 2)).fen());
     const had = features(fenBefore);
     const gives = now.find((f) => f.side === o && !then.some((g) => g.key === f.key) && !had.some((g) => g.key === f.key));
-    if (gives) return [...out, `Now ${gives.say}.`];
+    if (gives) return plain([...out, `Now ${gives.say}.`]);
     const gone = had.find((f) => f.side === c && !/leaning|looking down/.test(f.say) && then.some((g) => g.key === f.key) && !now.some((g) => g.key === f.key));
-    if (gone) return [...out, `One move earlier you could still say that ${gone.say}. Not any more.`];
+    if (gone) return plain([...out, `One move earlier you could still say that ${gone.say}. Not any more.`]);
     const missed = then.find((f) => f.side === c && !now.some((g) => g.key === f.key) && !had.some((g) => g.key === f.key));
-    if (missed) return [...out, `After ${brief(m.bestSan)}, ${missed.say}. This move lets that go.`];
+    if (missed) return plain([...out, `After ${brief(m.bestSan)}, ${missed.say}. This move lets that go.`]);
     const keeps = now.find((f) => f.side === o && !/leaning|open/.test(f.say) && !then.some((g) => g.key === f.key));
-    if (keeps) return [...out, `It does nothing about the main problem: ${keeps.say}.`];
+    if (keeps) return plain([...out, `It does nothing about the main problem: ${keeps.say}.`]);
   }
   // What either side gets to do next, in the engine's lines.
   const first = (fen, sans) => {
@@ -237,16 +265,21 @@ export function whyBad(m, replies, fenBefore, fenAfter) {
     return null;
   };
   const plan = first(fenBefore, m.bestPvSan.slice(0, 5)), theirs = first(fenAfter, replies.slice(0, 5));
-  if (theirs?.i === 0) return [...out, `It gives ${Y} time for ${brief(theirs.san)}, ${theirs.idea}.`];
-  if (plan?.i === 0) return [...out, `${X} had something more useful to do: ${brief(plan.san)}, ${plan.idea}.`];
-  if (plan) return [...out, `The better plan was ${brief(m.bestSan)}, so that ${X} can follow up with ${brief(plan.san)}, ${plan.idea}.`];
-  if (theirs) return [...out, `After ${brief(reply)}, ${Y} is ready for ${brief(theirs.san)}, ${theirs.idea}.`];
-  if (out.length) return out;
+  if (theirs?.i === 0) {
+    return shown([...out, `It gives ${Y} time for ${brief(theirs.san)}, ${theirs.idea}.`], out.length, [reply],
+      [`It gives ${Y} time for ${MOVE}${inWords(reply)}, ${theirs.idea}.`]);
+  }
+  if (plan?.i === 0) return plain([...out, `${X} had something more useful to do: ${brief(plan.san)}, ${plan.idea}.`]);
+  if (plan) return plain([...out, `The better plan was ${brief(m.bestSan)}, so that ${X} can follow up with ${brief(plan.san)}, ${plan.idea}.`]);
+  if (theirs) return plain([...out, `After ${brief(reply)}, ${Y} is ready for ${brief(theirs.san)}, ${theirs.idea}.`]);
+  if (out.length) return plain(out);
   const pct = (w) => Math.round(c === 'w' ? w : 100 - w);
-  return [`It's a small slip that costs a bit of ground: ${X}'s winning chances go from ${pct(m.winBefore)} percent to ${pct(m.winAfter)}.`];
+  return plain([`It's a small slip that costs a bit of ground: ${X}'s winning chances go from ${pct(m.winBefore)} percent to ${pct(m.winAfter)}.`]);
 }
 
-const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** A move among other words: "castling kingside", "knight f3". */
+const inWords = (san) => spoken(san).replace('castles', 'castling');
+const sentence = (s) => s.replace(/[a-z]/i, (ch) => ch.toUpperCase());
 
 // ------------------------------------------------------------------ giving up
 /** Why `loser` has nothing left to play for: a clause for "White resigns, because ...".
