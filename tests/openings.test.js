@@ -5,10 +5,10 @@ await bookReady;
 
 const S = (s) => s.split(' ');
 
-test('the book loads, every line replays legally, 300+ lines', () => {
+test('the book loads, every line replays legally, 1250+ lines', () => {
   const { size, invalid } = bookCheck();
   assertEqual(invalid.length, 0, `invalid lines: ${invalid.join(' | ')}`);
-  assert(size >= 300, `only ${size} lines`);
+  assert(size >= 1250, `only ${size} lines`);
 });
 
 test('bookName of exact sequences', () => {

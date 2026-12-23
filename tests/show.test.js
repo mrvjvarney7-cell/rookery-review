@@ -113,8 +113,23 @@ test('show: stops to say what both sides want', () => {
   const at = show.chapters.find((c) => c.title.startsWith('The plans')).beat;
   const said = show.beats.slice(at, at + 4).map((b) => b.text.join(' ')).join(' ');
   assert(said.includes('Ann') && said.includes('Bob') && !/White|Black|aims to/.test(said), said);
-  const starts = new Set(Array.from({ length: 12 }, (_, seed) => plans({ seed })[0].title));
+  // LONG is in the book for 18 half-moves, so more game is needed for a choice of places to stop
+  const more = reviewed(LONG.replace(/1\/2-1\/2$/, '18. g3 Qc7 19. Kg2 Qc6 20. h3 g6 21. Kh2 Bg7 22. Ra4 Kh7 1/2-1/2'));
+  assertEqual(more.game.moves.length, 44);
+  const starts = new Set(Array.from({ length: 12 }, (_, seed) => buildShow(more.review, more.game, { w: 'Ann', b: 'Bob' }, { seed })
+    .chapters.find((c) => c.title.startsWith('The plans')).title));
   assert(starts.size > 2, 'not always the same position');
+});
+
+test('show: Rookie has an idea for every opening in the book, and comments fit their opening', async () => {
+  const text = await (await fetch(new URL('../data/openings.txt', import.meta.url))).text();
+  const names = text.split('\n').filter((l) => l.includes('|') && !l.startsWith('#')).map((l) => l.split('|')[1].trim());
+  const missing = new Set(names.filter((n) => { const t = openingIdea(n); return !(t?.idea && t.w && t.b); }));
+  assertEqual([...missing].join(', '), '');
+  // the same name means different things in different openings
+  const about = (line, name) => sidelines(line.split(' ')).find((s) => s.name.includes(name))?.about;
+  assert(/f3/.test(about('d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3', 'Sämisch')), 'King\'s Indian Sämisch');
+  assert(/doubled pawns/.test(about('d4 Nf6 c4 e6 Nc3 Bb4 e3', 'Sämisch')), 'Nimzo-Indian Sämisch');
 });
 
 test('show: tours the opening and its sidelines', () => {
