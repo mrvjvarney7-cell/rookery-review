@@ -2,6 +2,7 @@
 // that a line only comes back when every other one of its kind has been used.
 //
 // {X} is the player a line is about, {Y} the opponent, {p} a piece, {s} a square, {n} a number,
+// {t} a length of time ("39 seconds"; in longThink and thinkBefore "a whole 39 seconds"),
 // {a} and {b} percentages. A line that would only be true sometimes doesn't belong here.
 
 export const PHRASES = {
@@ -182,6 +183,22 @@ export const PHRASES = {
   twist: ['Plot twist! Everything was going so well for {X}.', 'And that\'s the twist. {X} was winning this, and now it\'s all gone.', 'Did you feel that? {X} had this game, and it just flew out of the window.'],
   marching: ['That pawn has packed a lunch. It\'s not coming back.', 'The pawn on {s} can smell the finish line.', 'Two more steps, and that pawn on {s} becomes a queen.'],
   turning: ['Remember this move. This is where the game turns.', 'If you want the moment that decided it, you just saw it.', 'This is the turning point. From here on, {X} never looks back.'],
+  // The clocks, in games that have them.
+  longThink: [
+    'This move took {t}!', 'That one took {t}! I could have built a nest.', 'And {X} spent {t} on it. The worms went cold.',
+    '{X} thought about that for {t}. I started counting my own feathers.', 'That took {t}. Somebody was having a proper think.',
+    'You didn\'t see it, but {X} sat there for {t} before playing that.',
+  ],
+  thinkBefore: [
+    'And now the clock ticks. {X} thinks about the next move for {t}!', 'The next move takes {t}! Let\'s see what came out of it.',
+    '{X} stops here and thinks for {t}.', 'Tick, tock. {X} spends {t} on this next one.',
+    'I\'ll spare you the wait, but {X} took {t} over the next move.',
+  ],
+  allThat: ['All that thinking, for this!', 'And that\'s what came out of all that thinking.', 'So long on the nest, and the egg is still cracked.', 'Sometimes you think so long that you talk yourself into it.'],
+  tooFast: ['And it took {t}! There was time for a second look.', 'That was played in {t}. Slow down, {X}. The clock was fine.', '{X} spent {t} on that. It shows.'],
+  noTime: ['To be fair, there was hardly any time left on the clock.', 'That\'s what time trouble does to you.', 'Blame the clock for that one. {X} was nearly out of time.'],
+  lowTime: ['{X} is down to {t}!', 'Look at the clock! {X} has {t} left.', 'Time trouble! {X} has only {t} to go.', 'The clock is now the scariest piece on the board. {X} has {t} left.'],
+  longest: ['The longest think of the game was {n}, by {X}: {t}.', '{X} thought longest of all, over {n}: {t}.', 'And the prize for sitting still goes to {X}, with {t} over {n}.'],
   tense: ['Here we go!', 'Buckle up.', 'Now it gets fast.', 'Hold on to your feathers.', 'And now it kicks off.'],
   smellMate: ['I can smell checkmate. {X} has mate in {n}.', 'It\'s mate in {n} for {X}. The king has nowhere left to hide.', 'Somebody warn the king: {X} has mate in {n}.', 'There\'s no way out now. It\'s mate in {n} for {X}.'],
   smellMateFar: ['I can smell checkmate. It\'s a long way off, but {X} can force it.', 'With perfect play, {X} can force checkmate from here. It just takes a while.', 'Somewhere far down this road there\'s a checkmate for {X}, and nobody can stop it.', 'Rookery2 has already seen the end of this one: {X} can force checkmate, many moves from now.'],

@@ -31,6 +31,7 @@ import { bindExplainHover } from './ui/explainView.js';
 import { renderPlayers, renderArrows, lineArrow, renderDrawButtons, toggleDrawing } from './ui/boardPanel.js';
 import { renderNavState } from './ui/moveList.js';
 import { nextOfClass } from './ui/summaryView.js';
+import { bindClocks } from './ui/clockView.js';
 import { $, keepLayoutInWindow, showUnderBoard } from './ui/dom.js';
 
 function createStage() {
@@ -117,6 +118,7 @@ function bindReviewScreen() {
     if (r) startRetry(parseInt(r.dataset.retry, 10));
     else if (g) goTo(parseInt(g.dataset.ply, 10));
   });
+  bindClocks(goTo);
   onClick('retryStart', '[data-retry]', (b) => startRetry(parseInt(b.dataset.retry, 10)));
   $('reviewMovesBtn').addEventListener('click', () => { setTab('moves'); goTo(S.ply || 1); });
   $('tvBtn').addEventListener('click', () => startShow());

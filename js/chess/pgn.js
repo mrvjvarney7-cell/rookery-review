@@ -1,11 +1,13 @@
 // pgn.js - reading games: PGN and bare FEN input, header tags, UCI lines as SAN.
 // Built on the public Board API from chess.js.
 //
-//   parsePgn(text) -> {headers, startFen, result, moves: [{ply, san, uci, color, from, to, fenBefore, fenAfter}]}
+//   parsePgn(text) -> {headers, startFen, result, moves: [{ply, san, uci, color, from, to, fenBefore, fenAfter, clock?}]}
+//     clock  seconds left after the move, when the PGN has [%clk ...] comments (clocks.js)
 //   pgnHeaders(text) -> {White: 'Morphy', ...}   (tags of the first game only)
 //   sanLine(fen, ['e2e4', ...]) -> ['e4', ...]  (stops at the first illegal move)
 
 import { Board, STARTPOS } from './chess.js';
+import { readClock } from './clocks.js';
 
 const RESULTS = ['1-0', '0-1', '1/2-1/2', '*'];
 const TAG_RE = /\[\s*([A-Za-z0-9_]+)\s+"((?:[^"\\]|\\.)*)"\s*\]/y;
@@ -25,8 +27,8 @@ export function sanLine(fen, ucis) {
   return out;
 }
 
-/** Yields ['tag', name, value] and ['word', text] for the main line, skipping comments,
- *  variations, NAGs and escape lines. */
+/** Yields ['tag', name, value], ['word', text] and ['comment', text] (in braces) for the main
+ *  line, skipping other comments, variations, NAGs and escape lines. */
 function* tokenize(text) {
   const n = text.length;
   let i = 0, depth = 0, lineStart = true;
@@ -36,7 +38,7 @@ function* tokenize(text) {
     if (c === ' ' || c === '\t' || c === '\r' || c === '\f' || c === '\v' || c === '\u00a0') { i++; continue; }
     if (c === '%' && lineStart) { const j = text.indexOf('\n', i); i = j < 0 ? n : j; continue; }
     lineStart = false;
-    if (c === '{') { const j = text.indexOf('}', i + 1); i = j < 0 ? n : j + 1; continue; }
+    if (c === '{') { const j = text.indexOf('}', i + 1); if (depth === 0) yield ['comment', text.slice(i + 1, j < 0 ? n : j)]; i = j < 0 ? n : j + 1; continue; }
     if (c === ';') { const j = text.indexOf('\n', i); i = j < 0 ? n : j; continue; }
     if (c === '(') { depth++; i++; continue; }
     if (c === ')') { depth = Math.max(0, depth - 1); i++; continue; }
@@ -64,6 +66,7 @@ function* tokenize(text) {
 export function pgnHeaders(text) {
   const headers = {};
   for (const tok of tokenize(String(text ?? ''))) {
+    if (tok[0] === 'comment') continue;
     if (tok[0] !== 'tag') break;
     headers[tok[1]] = tok[2];
   }
@@ -81,12 +84,17 @@ function cleanMove(word) {
 
 /** Headers, move words and result token of the first game. */
 function readGameText(text) {
-  const headers = {}, words = [];
+  const headers = {}, words = [], clocks = [];     // clocks[i]: seconds left after words[i]
   let resultToken = null;
   for (const tok of tokenize(text)) {
     if (tok[0] === 'tag') {
       if (words.length || resultToken) break;     // the next game's headers
       headers[tok[1]] = tok[2];
+      continue;
+    }
+    if (tok[0] === 'comment') {
+      const clock = words.length ? readClock(tok[1]) : null;
+      if (clock != null) clocks[words.length - 1] ??= clock;
       continue;
     }
     let w = tok[1];
@@ -97,7 +105,7 @@ function readGameText(text) {
     if (RESULTS.includes(w)) { resultToken = w; if (words.length) break; continue; }
     words.push(w);
   }
-  return { headers, words, resultToken };
+  return { headers, words, clocks, resultToken };
 }
 
 /** Parse the first game of a PGN (main line only), or a bare FEN. Returns
@@ -111,7 +119,7 @@ export function parsePgn(text) {
     try { b = new Board(text.split(/\s+/).join(' ')); } catch (e) { throw new Error(`Invalid FEN: ${e.message}`); }
     return { headers: { SetUp: '1', FEN: b.fen() }, startFen: b.fen(), result: '*', moves: [] };
   }
-  const { headers, words, resultToken } = readGameText(text);
+  const { headers, words, clocks, resultToken } = readGameText(text);
   let board;
   try { board = new Board(headers.FEN && headers.FEN.trim() ? headers.FEN.trim() : STARTPOS); }
   catch (e) { throw new Error(`Invalid FEN header: ${e.message}`); }
@@ -126,7 +134,7 @@ export function parsePgn(text) {
       if (!board.legalMoves({ san: false }).length) throw new Error(`Illegal move '${w}' at ply ${ply}: the game is already over`);
       throw new Error(`Illegal move '${w}' at ply ${ply}`);
     }
-    return { ply, san: mv.san, uci: mv.uci, color, from: mv.from, to: mv.to, fenBefore, fenAfter: board.fen() };
+    return { ply, san: mv.san, uci: mv.uci, color, from: mv.from, to: mv.to, fenBefore, fenAfter: board.fen(), ...(clocks[k] != null && { clock: clocks[k] }) };
   });
   let result = headers.Result;
   if (!RESULTS.includes(result) || (result === '*' && resultToken)) result = resultToken || '*';

@@ -4,6 +4,7 @@
 import { NOTABLE_CLASSES } from '../review/classes.js';
 import { icon, uiIcon, classText, CLASS_LABELS } from '../look/icons.js';
 import { numberedLine } from '../chess/words.js';
+import { clocksOf, spentText, timeWords } from '../chess/clocks.js';
 import { S } from './state.js';
 import { isExploring, totalPlies, cursorPly, fenAtPly } from './position.js';
 import { atPlayEnd } from './playMode.js';
@@ -16,7 +17,9 @@ function moveCell(m) {
   if (S.play && !cls) ico = '<span class="spinner" title="Being checked"></span>';
   else if (NOTABLE_CLASSES.has(cls)) { ico = icon(cls, 18); color = ` style="color:${classText(cls)}"`; }
   else if (cls === 'book') { ico = icon('book', 18); extra = ' book'; }
-  return `<button type="button" class="mcell${extra}" data-ply="${m.ply}" aria-label="${esc(m.san)}${cls ? `, ${CLASS_LABELS[cls].toLowerCase()}` : ''}"><span class="mico">${ico}</span><span class="msan"${color}>${esc(m.san)}</span></button>`;
+  const took = clocksOf(S.game)?.spent[m.ply - 1];
+  const time = took == null ? '' : `<span class="mtime">${spentText(took)}</span>`;
+  return `<button type="button" class="mcell${extra}" data-ply="${m.ply}" aria-label="${esc(m.san)}${cls ? `, ${CLASS_LABELS[cls].toLowerCase()}` : ''}${took == null ? '' : `, took ${timeWords(took)}`}"><span class="mico">${ico}</span><span class="msan"${color}>${esc(m.san)}</span>${time}</button>`;
 }
 
 export function buildMoveList() {

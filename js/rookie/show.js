@@ -19,6 +19,7 @@ import { Board, gamePhase } from '../chess/chess.js';
 import { RETRY_CLASSES } from '../review/classes.js';
 import { pliesToMate, povWin } from '../engine/score.js';
 import { SIDE, other, joinList, FAR_MATE } from '../chess/words.js';
+import { clocksOf, longThinks, timeWords, wholeTime } from '../chess/clocks.js';
 import { moveLoss, rookieNotes } from './rookie.js';
 import { explainPosition } from './explain.js';
 import { MOVE, spoken, sayNames, isTopEngine, isRookery } from './spoken.js';
@@ -38,6 +39,7 @@ const MAX_SAME_KIND = 2;
 const OPENING_FROM = 12, OPENING_UNTIL = 24;   // half-moves between which she comes back to the opening
 const MAX_CALLBACKS = 2;    // times she points at a move she showed before
 const CALLBACK = [4, 24];   // ...this many half-moves later
+const MAX_HASTE = 2;        // errors blamed on the clock, or on the lack of thinking
 const PLANS_EVERY = 18;     // ...one per this many plies at most
 
 const cap = (s) => s.replace(/^(◆?)(.)/u, (_, mark, c) => mark + c.toUpperCase());
@@ -94,6 +96,10 @@ class Script {
     this.own = lost && ours[lost] && !ours[this.won] ? lost : null;      // the side Rookery lost with
     this.ownErrors = 0;
     this.story = storyOf(review, game, this.won);
+    this.clocks = clocksOf(game);
+    this.thinks = longThinks(this.clocks);    // plies of the moves that took longest
+    this.warned = new Set();                  // the sides whose time trouble has been mentioned
+    this.haste = 0;
     this.shown = [];                          // moves shown on the board that weren't played: {uci, ply}
     this.callbacks = 0;
     this.remarks = [];                        // what has been said of the story
@@ -134,6 +140,37 @@ class Script {
   gasp(m) {
     const family = m.color === this.own && this.ownErrors++ % 2 === 0;
     return family ? this.pick('ownError', m.color) : this.react(m.classification, m);
+  }
+
+  // ---------------------------------------------------------------- the clocks
+  /** Before a move with a story of its own: how long it took, if that was long. */
+  thinkBefore(m) {
+    if (!this.thinks.includes(m.ply)) return;
+    this.beat(m.ply - 1, [this.pick('thinkBefore', m.color, { t: wholeTime(this.clocks.spent[m.ply - 1]) })], { mood: 'great' });
+  }
+
+  /** After a quiet move: how long it took if that was long, or that a side is short of time. */
+  timeRemark(m) {
+    if (!this.clocks || this.asked || this.after) return null;
+    const left = this.clocks.after[m.ply][m.color], quiet = isQuiet(m) && !['great', 'brilliant'].includes(m.classification);
+    if (left != null && left <= this.clocks.low && !this.warned.has(m.color)) {
+      this.warned.add(m.color);
+      return this.pick('lowTime', m.color, { t: timeWords(left) });
+    }
+    if (!quiet || this.told === m.ply || !this.thinks.includes(m.ply)) return null;
+    return this.pick('longThink', m.color, { t: wholeTime(this.clocks.spent[m.ply - 1]) });
+  }
+
+  /** What the clock has to do with the error `m`: a long think, a rush, time trouble, or ''. */
+  timeExcuse(m) {
+    const took = this.clocks?.spent[m.ply - 1];
+    if (took == null || this.doubts(m)) return '';
+    if (this.thinks.includes(m.ply)) return this.pick('allThat', m.color);
+    if (took > 2 || this.haste >= MAX_HASTE) return '';
+    const left = this.clocks.after[m.ply][m.color], tight = left <= this.clocks.low;
+    if (!tight && left < 60) return '';                      // everybody plays fast by now
+    this.haste++;
+    return this.pick(tight ? 'noTime' : 'tooFast', m.color, { t: timeWords(took) });
   }
 
   /** Whether Rookie should doubt her own judgement of the error `m`. */
@@ -218,6 +255,7 @@ class Script {
     this.beat(N, [
       result,
       N > 1 ? `${this.pick('accuracy')} ${this.who('w')}: ${acc(w)} percent. ${this.who('b')}: ${acc(b)} percent.${this.strong.w || this.strong.b ? ' By my count, anyway.' : ''}` : '',
+      this.longest(),
     ], { mood: this.own ? 'mistake' : win ? 'brilliant' : 'great' });
     const skill = this.skill();
     if (skill) this.beat(N, [this.pick('masterclass', win, { n: skill })], { mood: 'great' });
@@ -231,6 +269,14 @@ class Script {
       ...(this.strong.w && this.strong.b ? [this.pick('noHomework')] : [tips[0] ? this.pick('learn') : '', ...tips.slice(0, 3)]),
       this.pick('bye'), this.pick('signoff'),
     ], { mood: this.own ? 'great' : 'brilliant' });
+  }
+
+  /** The longest think of the game, if there was a really long one. */
+  longest() {
+    const [ply] = this.thinks;
+    if (!ply) return '';
+    const m = this.review.moves[ply - 1];
+    return this.pick('longest', m.color, { n: brief(m.san), t: timeWords(this.clocks.spent[ply - 1]) });
   }
 
   /** How sure the winner was of the game after each ply, in percent. */
@@ -579,7 +625,7 @@ class Script {
     const [a, b] = [m.winBefore, m.winAfter].map((w) => Math.round(povWin(w, m.color)));
     const after = [!showBest && m.bestSan ? better() : '', loss >= 25 ? this.pick('drop', m.color, { a, b }) : news];
     this.beat(at, [reply, big ? `${does(X, m.san)}.` : `${does(X, m.san)}, ${this.react(m.classification === 'miss' ? 'missTail' : 'mistakeTail', m)}.`,
-      big ? this.gasp(m) : '', ...why, ...(line ? [] : after)], { plies: 1 });
+      big ? this.gasp(m) : '', big ? this.timeExcuse(m) : '', ...why, ...(line ? [] : after)], { plies: 1 });
     if (line) {
       this.beat(m.ply, line.say, { line });
       this.beat(m.ply, after);
@@ -717,7 +763,17 @@ class Script {
         this.beat(i, [this.pick('endgame')]);
       }
       if (stop) { if (i === opening) this.openingPlans(i, opened); else this.plans(i); if (!isSpecial) this.chapter('Back to the game'); }
-      if (isSpecial && this.special(m)) from = i + 1;
+      if (isSpecial) {
+        this.thinkBefore(m);
+        this.told = m.ply;
+        if (this.special(m)) from = i + 1;
+      }
+      const time = i + 1 < N && this.timeRemark(m);
+      if (time) {
+        this.quiet(from, i + 1);
+        from = i + 1;
+        this.beat(i + 1, [time], { mood: 'great' });
+      }
       const remark = i + 1 < N && this.remark(i + 1);
       if (remark) {
         this.quiet(from, i + 1);

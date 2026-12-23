@@ -164,7 +164,7 @@ async function fetchChessCom(user) {
 }
 
 async function fetchLichess(user) {
-  const url = `https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=${MAX_GAMES}&pgnInJson=true`;
+  const url = `https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=${MAX_GAMES}&pgnInJson=true&clocks=true`;
   const res = await fetchOk(url, 'Lichess', 'application/x-ndjson');
   return parseLichessNdjson(await res.text()).slice(0, MAX_GAMES);
 }

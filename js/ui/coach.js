@@ -4,6 +4,7 @@
 import { CLASS_PHRASE, RETRY_CLASSES, NO_BETTER_MOVE } from '../review/classes.js';
 import { icon, uiIcon, classTextOnWhite } from '../look/icons.js';
 import { SIDE } from '../chess/words.js';
+import { clocksOf, longThinks, wholeTime } from '../chess/clocks.js';
 import { ENGINE_NAME } from '../engine/engine.js';
 import { S } from './state.js';
 import { currentFen, isExploring, totalPlies, terminalAt } from './position.js';
@@ -77,7 +78,9 @@ function moveBubble() {
   if (RETRY_CLASSES.has(cls) && rm.bestUci) {
     extra += `<div class="coach-acts"><button type="button" class="btn-secondary coach-btn" data-act="retry" data-ply="${S.ply}">${uiIcon('flip', 15)} Retry with Rookie</button></div>`;
   }
-  return coachHtml(head, esc(rm.comment), extra);
+  const clocks = clocksOf(S.game);
+  const long = longThinks(clocks).includes(S.ply) ? ` This move took ${wholeTime(clocks.spent[S.ply - 1])}!` : '';
+  return coachHtml(head, esc(rm.comment + long), extra);
 }
 
 export function renderCoach() {

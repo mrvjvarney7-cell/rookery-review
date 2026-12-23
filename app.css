@@ -136,6 +136,13 @@ a { color: var(--accent-hi); }
 }
 .ptaken.b img { filter: drop-shadow(0 0 .6px #fff) drop-shadow(0 0 .6px #fff); }
 .pmat { color: var(--text-2); font-size: 12.5px; font-weight: 600; }
+.pclock {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 4px;
+  font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--panel-2); color: var(--text);
+}
+.pclock svg { color: var(--text-2); }
+.pclock.low { background: #8f2b2b; color: #fff; }
+.pclock.low svg { color: inherit; }
 .pacc {
   font-size: 13px; font-weight: 800; border-radius: 4px; padding: 2px 8px;
 }
@@ -505,6 +512,30 @@ select option { background: #1d1a25; }
 .acc-rating { display: flex; flex-direction: column; align-items: center; font-size: 11.5px; color: var(--text-2); }
 .acc-rating b { font-size: 18px; color: var(--text); }
 .retry-start:empty { display: none; }
+.clock-card:empty { display: none; }
+.ck-plot { position: relative; height: 96px; cursor: pointer; border-bottom: 1px solid var(--line); touch-action: pan-y; }
+.ck-plot svg { display: block; width: 100%; height: 100%; }
+.ck-plot path { fill: none; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ck-plot path.w { stroke: #f0efed; }
+.ck-plot path.b { stroke: #9b86e8; }
+.ck-top, .ck-zero { position: absolute; right: 0; font-size: 11px; color: var(--text-3); pointer-events: none; }
+.ck-top { top: 0; }
+.ck-zero { left: 0; right: auto; bottom: 2px; }
+.ck-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--accent); pointer-events: none; }
+.ck-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--text-2); }
+.ck-key b { color: var(--text); font-variant-numeric: tabular-nums; }
+.ck-key i { display: inline-block; width: 12px; height: 3px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }
+.ck-key i.w { background: #f0efed; }
+.ck-key i.b { background: #9b86e8; }
+.ck-at { flex-basis: 100%; }
+.ck-thinks { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.ck-thinks > span { color: var(--text-2); }
+.ck-think {
+  display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 0; border-radius: 6px;
+  background: rgba(255, 255, 255, .05); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.ck-think:hover { background: rgba(255, 255, 255, .1); }
+.ck-think span { color: var(--text-2); }
 .retry-start { display: flex; flex-direction: column; gap: 8px; }
 .retry-start p { margin: 0; font-weight: 600; }
 .retry-start div { display: flex; gap: 8px; }
@@ -588,6 +619,7 @@ select option { background: #1d1a25; }
 .mcell.active.branch { background: rgba(92, 139, 176, .35); }
 .mcell.book .msan { color: var(--text-3); font-weight: 600; }
 .mcell.empty-cell { color: var(--text-3); cursor: default; }
+.mtime { margin-left: auto; padding-left: 4px; font-size: 11.5px; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .mico { display: inline-flex; width: 18px; flex: none; }
 .mico:empty { width: 0; margin-right: -5px; }
 .move-list .empty { color: var(--text-2); padding: 10px; text-align: center; }
@@ -681,6 +713,7 @@ select option { background: #1d1a25; }
   :root { --evalbar-w: 18px; }
   .evalbar-text { font-size: 8.5px; }
   .board-flip span { display: none; }
+  .pclock ~ .pacc, .pclock svg { display: none; }
   .board-flip { padding: 0 9px; }
   .nav-btn, .icon-btn { min-width: 34px; height: 40px; padding: 0 4px; }
 }

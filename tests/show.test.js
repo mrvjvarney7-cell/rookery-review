@@ -249,10 +249,46 @@ test('story: the moments worth a line', () => {
   for (const seed of [1, 2, 3, 4]) checkShow(buildShow(review, game, { w: 'Ann', b: 'Bob' }, { seed }), game);
 });
 
+test('show: long thinks, haste and time trouble', () => {
+  // LONG with a clock after every move: `took` gives the seconds of the moves that aren't 1 s.
+  const timed = (took, base = 180) => {
+    const left = { 0: base, 1: base };
+    let i = 0;
+    return `[TimeControl "${base}"]\n${LONG}`.replace(/(?<=\s)([KQRBN]?[a-h]?x?[a-h][1-8]|O-O)(?=\s)/g, (san) => {
+      left[i % 2] -= took[i + 1] ?? 1;
+      i++;
+      return `${san} {[%clk 0:${Math.floor(left[(i - 1) % 2] / 60)}:${left[(i - 1) % 2] % 60}]}`;
+    });
+  };
+  const said = (took, cp, seed) => {
+    const { game, review } = reviewed(timed(took), cp);
+    assertEqual(game.moves.filter((m) => m.clock != null).length, 34);
+    const show = buildShow(review, game, { w: 'Ann', b: 'Bob' }, { seed });
+    checkShow(show, game);
+    return show.beats;
+  };
+  const has = (beats, words) => beats.filter((b) => b.text.some((t) => t.includes(words)));
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const quiet = said({ 25: 39 }, undefined, seed);
+    assertDeepEqual(has(quiet, 'a whole 39 seconds').map((b) => b.at), [25], 'after the move');
+    assertEqual(quiet.filter((b) => b.text.some((t) => /: 39 seconds|with 39 seconds/.test(t))).length, 1, 'and in the verdict');
+    const bad = said({ 25: 39 }, (i) => (i < 25 ? 20 : -900), seed);
+    assertDeepEqual(has(bad, 'a whole 39 seconds').map((b) => b.at), [24], 'before a blunder');
+    const lines = (key) => new RegExp(PHRASES[key].map((p) => p.replace(/\{[Xt]\}/g, '.+').replace(/[?!]/g, '\\$&')).join('|'));
+    const all = (beats) => beats.map((b) => b.text.join(' ')).join(' ');
+    assert(lines('allThat').test(all(bad)) && !lines('tooFast').test(all(bad)), all(bad));
+    assert(lines('tooFast').test(all(said({}, (i) => (i < 25 ? 20 : -900), seed))));
+    const short = said({ 2: 60, 4: 60, 20: 42 }, undefined, seed);
+    assertEqual(has(short, 'Bob').filter((b) => b.text.some((t) => /\b\d+ seconds( left| to go|!)/.test(t) && !/whole/.test(t))).length, 1, 'time trouble once');
+  }
+  const { game, review } = reviewed(LONG);
+  assert(!/seconds|clock (ticks|is now)/.test(buildShow(review, game, { w: 'Ann', b: 'Bob' }).beats.flatMap((b) => b.text).join(' ')), 'no clocks');
+});
+
 test('phrases: every line of a kind is used before one comes back', () => {
   const book = new Phrasebook(seeded(5));
   for (const [key, lines] of Object.entries(PHRASES)) {
-    const vars = Object.fromEntries('XYpsnab'.split('').map((k) => [k, k]));
+    const vars = Object.fromEntries('XYpsnabt'.split('').map((k) => [k, k]));
     const said = lines.map(() => book.pick(key, vars));
     assertEqual(new Set(said).size, new Set(lines).size, key);
     assert(book.pick(key, vars) !== said[said.length - 1], `${key}: not twice in a row`);

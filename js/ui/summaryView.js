@@ -10,6 +10,7 @@ import { S } from './state.js';
 import { cursorPly, playerInfo } from './position.js';
 import { shownHeaders } from './boardPanel.js';
 import { sideOf } from './gamesView.js';
+import { renderClocks } from './clockView.js';
 import { $, esc } from './dom.js';
 
 const nameOf = (color) => playerInfo(shownHeaders(), color).name;
@@ -64,6 +65,7 @@ export function renderSummary() {
   $('labelKey').innerHTML = labelKeyHtml();
   $('accCards').innerHTML = accuracyCard('w') + accuracyCard('b');
   $('rookieNotes').innerHTML = notesHtml();
+  renderClocks();
   $('classTable').innerHTML = `<thead><tr><th>${esc(nameOf('w'))}</th><th></th><th>${esc(nameOf('b'))}</th></tr></thead><tbody>`
     + SUMMARY_CLASSES.map((cls) => `<tr><td>${countButton(w.counts[cls] || 0, cls, 'w')}</td>`
       + `<td class="clabel"><span class="clabel-in">${icon(cls, 22)}<span>${CLASS_LABELS[cls]}</span></span></td>`

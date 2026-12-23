@@ -2,13 +2,14 @@
 
 import { Board, PIECE_NAME } from '../chess/chess.js';
 import { joinList } from '../chess/words.js';
+import { clocksOf, clockText } from '../chess/clocks.js';
 import { winPct, formatScore, formatBarScore } from '../engine/score.js';
 import { NO_BETTER_MOVE } from '../review/classes.js';
 import { uiIcon } from '../look/icons.js';
 import { pieceUrl } from '../look/pieces.js';
 import { getSetting } from '../look/settings.js';
 import { S, stage } from './state.js';
-import { currentFen, isExploring, scoreAt, terminalAt, playerInfo, takenBy } from './position.js';
+import { currentFen, cursorPly, isExploring, scoreAt, terminalAt, playerInfo, takenBy } from './position.js';
 import { retryInProgress } from './retry.js';
 import { $, esc, toast } from './dom.js';
 
@@ -30,6 +31,14 @@ function takenHtml(color) {
     `<span>${`<img src="${pieceUrl(theirs + t, getSetting('set'))}" alt="">`.repeat(count(t))}</span>`).join('')}</span>`;
 }
 
+/** A side's clock at the shown move; in a side line, where the game was left. */
+function clockHtml(color) {
+  const clocks = clocksOf(S.game), left = clocks?.after[cursorPly(S)]?.[color];
+  if (left == null) return '';
+  const low = left <= clocks.low;
+  return `<span class="pclock ${color}${low ? ' low' : ''}" title="Time left${low ? ': running low' : ''}">${uiIcon('clock', 13)}<span class="sr-only">Time left: </span>${clockText(left)}</span>`;
+}
+
 export function renderPlayers() {
   const diff = new Board(currentFen(S)).material('w');
   const bar = (color) => {
@@ -41,6 +50,7 @@ export function renderPlayers() {
       + takenHtml(color)
       + (mat > 0 ? `<span class="pmat">+${mat}</span>` : '')
       + '<span class="spacer"></span>'
+      + clockHtml(color)
       + (typeof acc === 'number' ? `<span class="pacc ${color}" title="Accuracy">${acc.toFixed(1)}</span>` : '');
   };
   const top = S.orientation === 'white' ? 'b' : 'w';

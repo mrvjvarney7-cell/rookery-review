@@ -61,6 +61,7 @@ const UI = {
   pause: '<path d="M8 5v14M16 5v14" stroke-width="4" />',
   speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15 9.2a4 4 0 0 1 0 5.6M17.6 6.8a7.5 7.5 0 0 1 0 10.4" />',
   tv: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 2.5l4 4.5 4-4.5M10.5 11v5l4-2.5z"/>',
+  clock: '<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.2 2" />',
   pencil: '<path d="M4 20l1.2-4.6L16.4 4.2a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" />',
   back: '<path d="M10 6l-6 6 6 6M4 12h11a5 5 0 0 1 0 10h-2" />',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.4-6.5 8-6.5s7 2 8 6.5"/>',
