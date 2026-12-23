@@ -35,6 +35,7 @@ const THINK = 4000;
 const MAX_WHATIFS = 10;     // errors that get "what should have been played"
 const MAX_PUZZLES = 4;      // moments where the viewer is asked to find the move
 const MAX_PLANS = 3;        // stops to talk about both sides' plans...
+const MAX_SAME_KIND = 2;
 const PLANS_EVERY = 18;     // ...one per this many plies at most
 
 const cap = (s) => s.replace(/^(◆?)(.)/u, (_, mark, c) => mark + c.toUpperCase());
@@ -89,6 +90,7 @@ class Script {
     this.chapters = [];
     this.said = { side: null, level: 0 };     // the standing Rookie last told the viewer
     this.asked = false;                       // "does Black see it?" is waiting for its answer
+    this.kinds = new Map();                   // how often each kind of remark was made, and the last one
     this.seen = new Set();                    // what has been pointed out about the position
     this.ideas = [];                          // what the last few moves were said to do
     this.after = null;                        // a reason kept back until a puzzle is solved
@@ -243,10 +245,19 @@ class Script {
   look(ply, always = false) {
     const m = this.review.moves[ply - 1], next = this.review.moves[ply];
     if (!always && (!m || isBusy(m) || (next && isBusy(next)))) return false;
-    const found = features(this.game.moves[ply - 1].fenAfter).find((f) => !this.seen.has(f.key) && !(this.ideas[this.ideas.length - 1] && f.squares[0] === m.uci.slice(2, 4)));
+    // Something new, and not the same kind of remark again: each kind twice in a show at most.
+    const times = (f) => this.kinds.get(f.kind) ?? 0;
+    const found = features(this.game.moves[ply - 1].fenAfter)
+      .filter((f) => !f.minor && !this.seen.has(f.key) && f.kind !== this.lastKind && times(f) < MAX_SAME_KIND
+        && !(this.ideas[this.ideas.length - 1] && f.squares[0] === m.uci.slice(2, 4)))
+      .sort((a, b) => times(a) - times(b))[0];
     if (!found) return false;
     this.seen.add(found.key);
-    this.beat(ply, [`${this.pick('look')} ${this.named(found.say)}.`], { marks: found.squares });
+    this.kinds.set(found.kind, times(found) + 1);
+    this.lastKind = found.kind;
+    // The second time, without the explanation.
+    const say = times(found) > 1 ? found.say.replace(/, (and (no|in|they)|because) .*$/, '') : found.say;
+    this.beat(ply, [`${this.pick('look')} ${this.named(say)}.`], { marks: found.squares });
     return true;
   }
 
@@ -346,6 +357,15 @@ class Script {
   }
 
   /** What both sides are playing for after `ply` moves. */
+  /** A goal, in other words when she has given the same one before. */
+  fresh(g) {
+    const target = /^\w+ aims to keep piling up on the (.+) and win it/.exec(g.text)?.[1];
+    if (!target) return g.text;
+    const ways = ['keep piling up on the # and win it', 'bring one more attacker to the #', 'tie the defenders down to the #, then strike somewhere else'];
+    this.piled = (this.piled ?? -1) + 1;
+    return `Side aims to ${ways[this.piled % ways.length].replace('#', target)}.`;
+  }
+
   plans(ply) {
     const next = this.review.moves[ply], fen = this.game.moves[ply].fenBefore;
     const ex = explainPosition(fen, next.scoreBefore && { score: next.scoreBefore, pv: toUci(fen, next.bestPvSan) });
@@ -353,7 +373,8 @@ class Script {
     this.beat(ply, [this.pick('pause')], { mood: 'great' });
     ex.goals.forEach((g, i) => {
       if (g.squares[0]) features(fen).filter((f) => f.squares[0] === g.squares[0]).forEach((f) => this.seen.add(f.key));
-      const [n, more] = this.named(g.text.replace(/^\w+ aims to /, '').replace(/\.$/, '').replace(/\bits\b/g, 'the')).split(/: (.*)/);
+      const text = this.fresh(g);
+      const [n, more] = this.named(text.replace(/^\w+ aims to /, '').replace(/\.$/, '').replace(/\bits\b/g, 'the')).split(/: (.*)/);
       this.beat(ply, [this.pick(i ? 'goalToo' : 'goal', g.side, { n }), more ? `${cap(more)}.` : ''], { marks: g.squares });
     });
     this.look(ply, true);

@@ -221,7 +221,10 @@ function pawnReasons(P, out) {
       if (atk.some((q) => p.reach.includes(q.sq))) continue;                 // it can take its attacker
       if (P.turn === c && atk.some((q) => P.att[c][q.sq].length)) continue;  // attacker can be taken now
       if (atk.length > def.length) continue;   // a pawn that simply falls is reported as loose
-      out.push({ side: o, w: def.some((q) => q.t !== 'K') ? 0.45 : 0.25, kind: 'pressure', tag: `pressure on the ${sqn(p.sq)} pawn`,
+      // A rook or queen lined up behind an attacker counts too: doubled rooks are two.
+      const behind = atk.filter((q) => q.t !== 'P' && fileOf(q.sq) === fileOf(p.sq)
+        && P.att[o][q.sq].some((r) => /[RQ]/.test(r.t) && fileOf(r.sq) === fileOf(p.sq) && !atk.includes(r))).length;
+      out.push({ side: o, w: def.some((q) => q.t !== 'K') ? 0.45 : 0.25, kind: 'pressure', attackers: atk.length + behind, tag: `pressure on the ${sqn(p.sq)} pawn`,
         text: `${SIDE[c]}'s pawn on ${sqn(p.sq)} is attacked by the ${joinList(atk.map(desc))}. No pawn can protect it, so ${def.length === 1 ? `the ${desc(def[0])} is` : `the ${joinList(def.map(desc))} are`} tied to its defence.`,
         squares: [p, ...atk, ...def].map((q) => sqn(q.sq)) });
     }
@@ -521,7 +524,8 @@ function goalFor(P, M, endgame, reasons, c, better) {
     if (pts <= -2) add(2.4, `avoid trades and keep making threats: every trade brings ${SIDE[o]} closer to a won endgame`);
   }
 
-  const pressure = reasons.find((r) => r.side === c && r.kind === 'pressure');
+  // One piece looking at a pawn is no plan; two or more are.
+  const pressure = reasons.find((r) => r.side === c && r.kind === 'pressure' && r.attackers > 1);
   if (pressure) add(1.8, `keep piling up on the ${pressure.tag.replace('pressure on the ', '')} and win it`, pressure.squares.slice(0, 1));
   const file = reasons.find((r) => r.side === c && /open [a-h]-file$/.test(r.tag));
   if (file && !endgame) {

@@ -6,7 +6,7 @@ import { reviewGame } from '../js/review/analysis.js';
 import { buildShow as build, canShow, spoken, sayNames, MOVE } from '../js/rookie/show.js';
 import { PHRASES, Phrasebook, seeded } from '../js/rookie/phrases.js';
 import { openingIdea, sidelines } from '../js/rookie/openingTalk.js';
-import { moveIdea, whyBad, resignReason } from '../js/rookie/why.js';
+import { features, moveIdea, whyBad, resignReason } from '../js/rookie/why.js';
 import { alice, forAlice, prepareLines, sayLine } from '../js/look/alice.js';
 import { DOWNLOAD } from '../js/look/aliceFiles.js';
 import { forSpeech, voiceName, voiceScore } from '../js/look/voice.js';
@@ -172,6 +172,15 @@ test('why: what a move does', () => {
   assertEqual(idea('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1', 'O-O'), 'getting the king to safety');
   assertEqual(idea('4k3/8/8/3p4/8/8/8/3RK3 w - - 0 1', 'Rxd5'), 'winning the pawn on d5');
   assertEqual(idea('4k3/8/8/8/8/8/8/4K3 w - - 0 1', 'Qh5'), null);
+});
+
+test('why: pressure needs more than one attacker to be worth a remark', () => {
+  const pressure = (fen) => features(fen).filter((f) => f.kind === 'pressure on the pawn').map((f) => [f.say, f.minor]);
+  assertEqual(JSON.stringify(pressure('3r2k1/5ppp/8/8/8/3P4/3R1PPP/6K1 w - - 0 1')),
+    '[["Black is leaning on the d3 pawn, and no pawn can help to defend it",true]]');
+  assertEqual(JSON.stringify(pressure('3rr1k1/3r1ppp/8/8/8/3P4/3R1PPP/3R2K1 w - - 0 1')),
+    '[["Black is piling up the pressure on the d3 pawn, and no pawn can help to defend it",false]]');
+  assert(!pressure('3r2k1/5ppp/8/5b2/8/3P4/3RBPPP/6K1 w - - 0 1')[0][1], 'a rook and a bishop');
 });
 
 test('why: every kind of mistake gets a reason', () => {

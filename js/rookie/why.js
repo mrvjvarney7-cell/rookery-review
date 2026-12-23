@@ -133,7 +133,7 @@ export const brief = (san) => spoken(san).replace('castles', 'castling').replace
 
 // ------------------------------------------------------------------ positions
 const SAY = [
-  [/^pressure on the (.+)$/, (r, o, x) => `${SIDE[r.side]} is ${/attacked by [^.]* and /.test(r.text) ? 'piling up the pressure' : 'leaning'} on the ${x[1]}, and no pawn can help to defend it`],
+  [/^pressure on the (.+)$/, (r, o, x) => `${SIDE[r.side]} is ${r.attackers > 1 ? 'piling up the pressure' : 'leaning'} on the ${x[1]}, and no pawn can help to defend it`],
   [/^the far-reaching bishop on (..)$/, (r, o, x) => `${SIDE[r.side]}'s bishop on ${x[1]} has a long open diagonal${/king/.test(r.text) ? `, pointing right at ${SIDE[o]}'s king` : ''}`],
   [/^the far-reaching rook on (..)$/, (r, o, x) => `${SIDE[r.side]}'s rook on ${x[1]} can swing across the whole board`],
   [/^the rook on the (open|half-open) (.)-file$/, (r, o, x) => (x[1] === 'open' ? `${SIDE[r.side]}'s rook has the open ${x[2]}-file to itself` : `${SIDE[r.side]}'s rook is looking down the half-open ${x[2]}-file`)],
@@ -166,7 +166,11 @@ const reasonsAt = (fen) => { const e = explainPosition(fen); return [...e.pro, .
 /** Things worth pointing out in a position, weightiest first: [{key, side, say, squares}]. */
 export function features(fen) {
   return reasonsAt(fen).sort((a, b) => b.w - a.w)
-    .map((r) => ({ key: `${r.side} ${r.tag}`, side: r.side, say: sayReason(r), squares: r.squares ?? [] })).filter((f) => f.say);
+    .map((r) => ({
+      key: `${r.side} ${r.tag}`, side: r.side, say: sayReason(r), squares: r.squares ?? [],
+      kind: r.tag.replace(/\b[a-h][1-8]\b|\b[a-h]-file\b|^(White|Black)'s /g, '').replace(/ +/g, ' ').trim(),
+      minor: r.kind === 'pressure' && r.attackers < 2,       // true of some pawn in most positions
+    })).filter((f) => f.say);
 }
 
 const play = (fen, sans) => { const b = new Board(fen); for (const s of sans) if (!b.move(s)) break; return b; };
