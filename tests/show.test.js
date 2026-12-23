@@ -6,6 +6,7 @@ import { reviewGame } from '../js/review/analysis.js';
 import { buildShow as build, canShow, spoken, sayNames, isTopEngine, isRookery, MOVE } from '../js/rookie/show.js';
 import { PHRASES, Phrasebook, seeded } from '../js/rookie/phrases.js';
 import { openingIdea, sidelines } from '../js/rookie/openingTalk.js';
+import { storyOf, nextRemark } from '../js/rookie/story.js';
 import { features, moveIdea, whyBad, resignReason } from '../js/rookie/why.js';
 import { alice, forAlice, prepareLines, sayLine } from '../js/look/alice.js';
 import { DOWNLOAD } from '../js/look/aliceFiles.js';
@@ -185,6 +186,52 @@ test('show: when Rookery loses, and masterclasses', () => {
   // Only a clean win is a masterclass: not a win on time from a level position, nor a draw.
   assert(!/masterclass/.test(show('1-0', () => 20, 'Ann Lee', 'Bo Berg').said));
   assert(!/masterclass/.test(show('1/2-1/2', up, 'Ann Lee', 'Bo Berg').said));
+});
+
+test('story: the moments worth a line', () => {
+  const HUNT = '1. d4 e6 2. Nf3 f5 3. Nc3 Nf6 4. Bg5 Be7 5. Bxf6 Bxf6 6. e4 fxe4 7. Nxe4 b6 8. Ne5 O-O 9. Bd3 Bb7 10. Qh5 Qe7 11. Qxh7+ Kxh7 12. Nxf6+ Kh6 13. Neg4+ Kg5 14. h4+ Kf4 15. g3+ Kf3 16. Be2+ Kg2 17. Rh2+ Kg1 18. O-O-O# 1-0';
+  const fen = (f, moves) => `[FEN "${f} w - - 0 1"]\n[SetUp "1"]\n\n${moves} *`;
+  const story = (pgn, { cp = () => 20, won = null, cls = null } = {}) => {
+    const { game, review } = reviewed(pgn, cp);
+    const moves = cls ? review.moves.map((m) => ({ ...m, classification: cls })) : review.moves;
+    const { hook, remarks } = storyOf({ ...review, moves }, game, won);
+    return { hook, get: (key) => [...remarks.values()].flat().filter((r) => r.key === key) };
+  };
+  const hunt = story(HUNT, { won: 'w' });
+  assertDeepEqual(hunt.hook, { key: 'hookHunt', vars: { s: 'g1' } });
+  assertDeepEqual(hunt.get('kingHunt').map((r) => `${r.side} ${r.vars.a}-${r.vars.s}`), ['b g8-g5', 'b g8-f4', 'b g8-f3', 'b g8-g2', 'b g8-g1']);
+  const [down] = hunt.get('countdown');
+  assert(down.side === 'b' && down.vars.a === 'well ahead on material' && down.vars.n === 'six moves' && down.ply === 24, JSON.stringify(down));
+
+  assertEqual(story(fen('6k1/5p1p/5P2/5N2/8/8/8/4K3', '1. Ng7 Kf8 2. Ke2')).get('rude')[0].vars.s, 'g7');
+  assertEqual(story(fen('6k1/5p1p/8/5N2/8/8/8/4K3', '1. Ng7 Kf8 2. Ke2')).get('rude').length, 0, 'the king can take it');
+  assertDeepEqual(story(fen('4k3/8/4p3/8/8/8/8/3RK3', '1. Rd5 Kf7 2. Ke2'), { cls: 'best' }).get('defiance')[0].vars, { p: 'rook', s: 'd5' });
+  assertEqual(story(fen('4k3/8/4p3/8/8/8/8/3RK3', '1. Rd5 exd5 2. Ke2'), { cls: 'best' }).get('defiance').length, 0, 'taken at once');
+  assertDeepEqual(story(fen('rn4k1/p4ppp/8/8/8/8/7P/4KB2', '1. Bg2 Kf8 2. Bxa8'), { cp: () => 500 }).get('trapped')[0].vars, { p: 'rook', s: 'a8' });
+  assertEqual(story(fen('r5k1/p4ppp/8/8/8/8/7P/4KB2', '1. Bg2 Rc8 2. Kd2'), { cp: () => 500 }).get('trapped').length, 0, 'it can go to c8');
+  assertEqual(story(fen('4k3/8/8/8/2P5/8/8/4K3', '1. c5 Kf8 2. c6 Kg8 3. Kd2')).get('marching')[0].vars.s, 'c6');
+  assertEqual(story(fen('4k3/3p4/8/8/2P5/8/8/4K3', '1. c5 Kf8 2. c6 Kg8 3. Kd2')).get('marching').length, 0, 'a pawn is in the way');
+  const shuffle = Array.from({ length: 9 }, (_, i) => `${2 * i + 1}. Nf3 Nf6 ${2 * i + 2}. Ng1 Ng8`).join(' ');
+  assertDeepEqual(story(`${shuffle} 19. e4 e5 20. Bc4 Nf6 21. Bb3 *`).get('lateRiser').map((r) => r.vars), [{ n: 20, p: 'bishop' }]);
+
+  const twist = story(LONG, { won: 'w', cp: (i) => (i < 20 ? -900 : 900) });
+  assert(twist.hook.key === 'hookTwist' && twist.get('twist')[0].side === 'b' && twist.get('twist')[0].ply === 20 && !twist.get('turning').length);
+  assertEqual(story(LONG, { won: 'w', cp: (i) => (i < 20 ? 0 : 900) }).get('turning')[0].ply, 20);
+  assertEqual(story(LONG).hook, null);
+
+  // No small talk while a king is being chased.
+  const chase = reviewed(HUNT, (i) => (i < 20 ? 0 : 900));
+  for (let seed = 1; seed < 9; seed++) {
+    const late = buildShow(chase.review, chase.game, { w: 'Ann', b: 'Bob' }, { seed }).beats.filter((b) => b.at >= 21).flatMap((b) => b.text);
+    assert(!late.some((t) => PHRASES.aside.includes(t)), late.join(' '));
+  }
+
+  const r = (key, ply) => ({ key, ply });
+  assertEqual(nextRemark([r('rude', 10)], [r('rude', 2)]), null, 'one of each kind');
+  assertEqual(nextRemark([r('lateRiser', 10)], [r('rude', 8)]), null, 'too soon');
+  assertEqual(nextRemark([r('kingHunt', 10)], [r('rude', 8)]).key, 'kingHunt');
+  const { game, review } = reviewed(HUNT, (i) => (i < 20 ? 0 : 900));
+  for (const seed of [1, 2, 3, 4]) checkShow(buildShow(review, game, { w: 'Ann', b: 'Bob' }, { seed }), game);
 });
 
 test('phrases: every line of a kind is used before one comes back', () => {

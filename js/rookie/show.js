@@ -25,6 +25,7 @@ import { MOVE, spoken, sayNames, isTopEngine, isRookery } from './spoken.js';
 import { moveIdea, whyBad, features, resignReason, brief } from './why.js';
 import { Phrasebook } from './phrases.js';
 import { openingIdea, sidelines } from './openingTalk.js';
+import { storyOf, nextRemark } from './story.js';
 
 export { MOVE, spoken, sayNames, isTopEngine, isRookery };
 
@@ -35,6 +36,8 @@ const MAX_PUZZLES = 4;      // moments where the viewer is asked to find the mov
 const MAX_PLANS = 3;        // stops to talk about both sides' plans...
 const MAX_SAME_KIND = 2;
 const OPENING_FROM = 12, OPENING_UNTIL = 24;   // half-moves between which she comes back to the opening
+const MAX_CALLBACKS = 2;    // times she points at a move she showed before
+const CALLBACK = [4, 24];   // ...this many half-moves later
 const PLANS_EVERY = 18;     // ...one per this many plies at most
 
 const cap = (s) => s.replace(/^(◆?)(.)/u, (_, mark, c) => mark + c.toUpperCase());
@@ -90,6 +93,11 @@ class Script {
     const ours = { w: isRookery(names.w), b: isRookery(names.b) }, lost = this.won && other(this.won);
     this.own = lost && ours[lost] && !ours[this.won] ? lost : null;      // the side Rookery lost with
     this.ownErrors = 0;
+    this.story = storyOf(review, game, this.won);
+    this.shown = [];                          // moves shown on the board that weren't played: {uci, ply}
+    this.callbacks = 0;
+    this.remarks = [];                        // what has been said of the story
+    this.runs = 0;                            // quiet stretches so far
     this.beats = [];
     this.chapters = [];
     this.said = { side: null, level: 0 };     // the standing Rookie last told the viewer
@@ -135,7 +143,9 @@ class Script {
 
   beat(at, text, extra = {}) {
     const said = text.map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
-    if (said.length) this.beats.push({ at, plies: 0, text: said, arrows: [], marks: [], ...extra });
+    if (!said.length) return;
+    this.beats.push({ at, plies: 0, text: said, arrows: [], marks: [], ...extra });
+    if (extra.line?.score) toUci(this.game.moves[at]?.fenBefore ?? this.game.moves[at - 1].fenAfter, extra.line.sans).forEach((uci, k) => this.shown.push({ uci, ply: at + k + 1, from: at }));
   }
 
   /** A chapter starting at the next beat. */
@@ -173,6 +183,8 @@ class Script {
   }
 
   teaser() {
+    const { hook } = this.story;
+    if (hook) return this.pick(hook.key, null, hook.vars);
     const c = (cls) => this.review.moves.filter((m) => m.classification === cls).length;
     const n = c('blunder');
     if (this.review.moves.some((m) => m.classification === 'blunder' && this.doubts(m)) && !c('brilliant')) return '';
@@ -265,7 +277,11 @@ class Script {
     return this.pick(was.level === 2 && was.side === now.side ? 'slipping' : 'better', now.side);
   }
 
-  aside() { return this.chance(0.12) ? this.pick('aside') : ''; }
+  /** Small talk after `ply` moves, if nothing is going on there. */
+  aside(ply) {
+    const calm = this.review.moves.slice(Math.max(0, ply - 2), ply + 2).every((m) => isQuiet(m) && !isBusy(m));
+    return calm && !this.story.remarks.has(ply) && this.chance(0.2) ? this.pick('aside') : '';
+  }
 
   /** Whether move `i` takes back on the square where the last move took something. */
   recaptures(i) {
@@ -284,6 +300,23 @@ class Script {
   betterIdea(m) {
     const idea = m.bestUci && moveIdea(this.game.moves[m.ply - 1].fenBefore, m.bestUci, m.bestPvSan.slice(1));
     return idea ? `, ${this.named(idea)}` : '';
+  }
+
+  /** Something about the story to say once `ply` moves have been played: {key, side, vars, marks} or null. */
+  remark(ply) {
+    if (this.asked || this.after) return null;             // the viewer has a question to think about
+    const found = nextRemark(this.story.remarks.get(ply), this.remarks);
+    if (found && !(found.key === 'trapped' && this.puzzles.has(ply + 1))) {
+      this.remarks.push(found);
+      return found;
+    }
+    // A move she has shown, that now comes true. Not one that everybody expects.
+    const m = this.review.moves[ply - 1];
+    if (this.callbacks >= MAX_CALLBACKS || !['best', 'excellent', 'great'].includes(m.classification) || this.puzzles.has(ply) || this.recaptures(ply - 1) || m.san.endsWith('#')) return null;
+    const seen = this.shown.find((s) => s.uci === m.uci && s.ply % 2 === ply % 2 && ply - s.from >= CALLBACK[0] && ply - s.from <= CALLBACK[1]);
+    if (!seen) return null;
+    this.callbacks++;
+    return { key: 'callback', side: m.color, vars: { n: brief(m.san) }, marks: [] };
   }
 
   /** What a move does, unless that has just been said of another one. */
@@ -328,6 +361,7 @@ class Script {
   quiet(from, to) {
     if (to <= from) return;
     const { moves } = this.review;
+    if (this.pace(from, to)) return;
     let i = from, text = [], start = from;
     while (i < to) {
       const b = i + 1 < to;
@@ -345,11 +379,32 @@ class Script {
         if (queensOn(before) && !queensOn(after) && !/[qQ]/.test(after.split(' ')[0])) text.push(this.pick('queens'));
         if (i >= to) text.push(this.news(to));
         this.beat(start, text, { plies: i - start });
-        if (!this.look(i) && i >= to) { const aside = this.aside(); if (aside) this.beat(i, [aside]); }
+        if (!this.look(i) && i >= to) { const aside = this.aside(i); if (aside) this.beat(i, [aside]); }
         text = [];
         start = i;
       }
     }
+  }
+
+  /** Tells moves `from`+1 .. `to` in short sentences when the captures and checks fly, and in one
+   *  breath when nothing much happens for the second time running. False: tell them in full. */
+  pace(from, to) {
+    const list = this.review.moves.slice(from, to), forcing = list.filter(isBusy).length;
+    if (to - from >= 3 && forcing >= (to - from) * 0.6 && (list.some((m) => m.san.endsWith('+')) || forcing >= 4)) {
+      const text = [this.pick('tense')];
+      list.forEach((m, k) => {
+        const back = this.recaptures(from + k) ? `${cap(made(m.san)).replace(/takes (..)/, 'takes back')}` : cap(made(m.san));
+        text.push(`${back}${m.san.endsWith('+') ? '!' : '.'}`, this.checkNews(from + k));
+      });
+      this.ideas = [];
+      this.beat(from, [...text, this.news(to)], { plies: to - from });
+      return true;
+    }
+    if (to - from < 4 || forcing || this.runs++ % 2 === 0) return false;
+    list.forEach((_, k) => this.checkNews(from + k));
+    this.beat(from, [cap(`${this.pick('list')} ${list.map((m) => inList(m.san)).join(', ')}.`.trim()), this.news(to)], { plies: to - from });
+    this.look(to);
+    return true;
   }
 
   /** "Bob answers with knight f6", "Bob takes back on d5 with the pawn". */
@@ -588,7 +643,8 @@ class Script {
     if (this.puzzles.has(m.ply)) this.puzzle(m);
     const offer = !sac ? '' : this.pick(sac.ignored ? 'hanging' : sac.piece ? 'gives' : 'givesStuff', m.color, { p: sac.piece, s: sac.square });
     const mate = pliesToMate(m.scoreAfter, other(m.color));
-    this.beat(m.ply - 1, [this.answer(m), `${cap(made(m.san))}!`, this.pick('wow'),
+    const big = sac && !sac.ignored && /queen|rook/.test(sac.piece ?? '');
+    this.beat(m.ply - 1, [this.answer(m), big ? this.pick('fakeOut', null, { p: sac.piece }) : '', `${cap(made(m.san))}!`, this.pick('wow'),
       offer, mate && povWin(m.winAfter, m.color) > 50 ? (mate <= 2 ? 'And it\'s mate next move!' : mate > 2 * FAR_MATE ? 'And it wins by force!' : `And it's mate in ${Math.ceil(mate / 2)}!`) : this.pick('works')],
     { plies: 1, marks: sac?.square ? [sac.square] : [] });
     this.said = standing(m.winAfter);
@@ -662,6 +718,12 @@ class Script {
       }
       if (stop) { if (i === opening) this.openingPlans(i, opened); else this.plans(i); if (!isSpecial) this.chapter('Back to the game'); }
       if (isSpecial && this.special(m)) from = i + 1;
+      const remark = i + 1 < N && this.remark(i + 1);
+      if (remark) {
+        this.quiet(from, i + 1);
+        from = i + 1;
+        this.beat(i + 1, [this.pick(remark.key, remark.side, remark.vars)], { marks: remark.marks, mood: remark.key === 'twist' ? 'blunder' : 'great' });
+      }
       const plies = pliesToMate(m.scoreAfter, other(m.color));
       if (plies && !mating && i + 1 < N) {
         this.quiet(from, i + 1);
