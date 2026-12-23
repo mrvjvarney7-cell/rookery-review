@@ -1,2 +1,6 @@
 * text=auto eol=lf
 *.wasm binary
+voice/*.onnx.* binary
+voice/*.bin binary
+voice/kokoro.web.js -text
+voice/ort-wasm-simd-threaded.jsep.mjs -text

@@ -14,6 +14,8 @@ import { studioSvg, studioBoard, uiIcon } from '../look/icons.js';
 import { pieceUrl } from '../look/pieces.js';
 import { getSetting } from '../look/settings.js';
 import { canSpeak, isVoiceOn, setVoiceOn, speak, onVoices, voiceList, currentVoice, setVoice } from '../look/voice.js';
+import { alice, closeAlice, findAlice, loadAlice, onAlice, prepareLines, removeAlice, restAlice, sayLine } from '../look/alice.js';
+import { DOWNLOAD } from '../look/aliceFiles.js';
 import { S, stage } from './state.js';
 import { fenAtPly, isExploring, playerInfo } from './position.js';
 import { render, setTab } from './nav.js';
@@ -51,11 +53,49 @@ function partsOf(sentence) {
   return moves.map((text, i) => (i ? { text, cue: 0 } : { text: lead + text, cue: lead.length }));
 }
 
+const aliceChosen = () => getSetting('speaker') === 'alice';
+const aliceSpeaks = () => aliceChosen() && alice.state === 'ready';
+
+/** Say a sentence in one go with the natural voice; false if she couldn't start. */
+async function sayWithAlice(sentence, spans, step, signal) {
+  let made = -Infinity;
+  const onPart = (k) => {
+    if (spans.length > 1) spans.forEach((el, i) => el.classList.toggle('now', i === Math.max(0, k - 1)));
+    if (k) { made = performance.now(); step(); }         // part 0 is what comes before the first move
+  };
+  const said = await sayLine(sentence.split(MOVE), { rate: speed, signal, onPart, onStart: () => tvRookieEl().classList.add('talking') });
+  if (signal.aborted) throw signal.reason;
+  tvRookieEl().classList.remove('talking');
+  const stood = (performance.now() - made) * speed;
+  if (stood < MOVE_TIME) await sleep(MOVE_TIME - stood, signal);
+  return said;
+}
+
+/** Have the natural voice make the next lines while this one is heard. */
+function prepareAhead() {
+  if (!S.show || !isVoiceOn() || !aliceSpeaks()) return;
+  prepareLines(S.show.beats.slice(S.show.i, S.show.i + 8).flatMap((b) => b.text).slice(0, 10).map((t) => t.split(MOVE)));
+}
+
+/** Before the first line: load the natural voice, if she was chosen and is on this device. */
+async function warmUp(signal) {
+  if (!aliceChosen() || !isVoiceOn()) return;
+  await findAlice();
+  if (alice.state !== 'ready') {
+    if (!alice.kept) { if (alice.state !== 'loading') { setVoice(''); renderVoices(); } return; }
+    $('tvCaption').textContent = 'Rookie is warming up her voice…';
+    await Promise.race([loadAlice(), sleep(25000 * speed, signal)]);
+    if (signal.aborted) throw signal.reason;
+  } else loadAlice();                   // she is needed again: don't let her go
+  renderControls();
+}
+
 /** Say one sentence, calling `step` as each of its moves is named. */
 async function saySentence(sentence, step, signal) {
   const parts = partsOf(sentence);
   $('tvCaption').innerHTML = `<span>${parts.map((p) => `<span class="tv-part">${esc(p.text)}</span>`).join('')}</span>`;
   const spans = $('tvCaption').querySelectorAll('.tv-part');
+  if (isVoiceOn() && aliceSpeaks() && await sayWithAlice(sentence, spans, step, signal)) { await sleep(260, signal); return; }
   for (const [i, { text, cue }] of parts.entries()) {
     if (parts.length > 1) spans.forEach((el, k) => el.classList.toggle('now', k === i));
     tvRookieEl().classList.add('talking');
@@ -142,8 +182,10 @@ async function play() {
   show.ctrl = ctrl;
   renderControls();
   try {
+    await warmUp(signal);
     for (; show.i < show.beats.length; show.i++) {
       renderProgress();
+      prepareAhead();
       await playBeat(show.beats[show.i], signal);
     }
     show.ctrl = null;
@@ -219,7 +261,7 @@ function renderControls() {
   $('tvNext').disabled = show.i >= show.beats.length - 1;
   $('tvSpeed').textContent = `${speed}×`;
   $('tvSpeed').setAttribute('aria-label', `Speed: ${speed} times`);
-  const can = canSpeak(), on = can && isVoiceOn();
+  const can = canSpeak() || aliceSpeaks(), on = can && isVoiceOn();
   $('tvVoice').disabled = !can;
   $('tvVoice').classList.toggle('on', on);
   $('tvVoice').setAttribute('aria-pressed', String(on));
@@ -229,13 +271,74 @@ function renderControls() {
 /** The list of voices; online ones are kept apart, with a note on what choosing one means. */
 function renderVoices() {
   const all = voiceList(), now = currentVoice();
+  const picked = !(aliceChosen() || offering || alice.state === 'loading') && now;
   const group = (label, list) => (list.length ? `<optgroup label="${label}">${list.map((v) =>
-    `<option value="${esc(v.id)}"${v.id === now?.id ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</optgroup>` : '');
-  $('tvSpeaker').innerHTML = group('On this device', all.filter((v) => !v.online)) + group('Online, more natural', all.filter((v) => v.online))
+    `<option value="${esc(v.id)}"${v.id === picked?.id ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</optgroup>` : '');
+  const hers = aliceChosen() || offering || alice.state === 'loading';
+  const natural = alice.state === 'none' ? '' : `<optgroup label="Natural"><option value="alice"${hers ? ' selected' : ''}>Alice (UK)${alice.kept ? '' : `, ${MB} MB download`}</option></optgroup>`;
+  $('tvSpeaker').innerHTML = natural + group('On this device', all.filter((v) => !v.online)) + group('Online, more natural', all.filter((v) => v.online))
     || '<option>Captions only</option>';
-  $('tvSpeaker').disabled = !all.length;
-  if (all.length && !now) $('tvSpeaker').selectedIndex = -1;
-  $('tvSpeakerNote').hidden = !now?.online;
+  if (!all.length && natural && !hers) $('tvSpeaker').insertAdjacentHTML('afterbegin', '<option selected>Captions only</option>');
+  $('tvSpeaker').disabled = !all.length && !natural;
+  if (all.length && !now && !hers) $('tvSpeaker').selectedIndex = -1;
+  $('tvSpeakerNote').hidden = aliceSpeaks() || !now?.online;
+  renderAlice();
+}
+
+const MB = Math.round(DOWNLOAD / 1e6);
+let offering = false;                   // she was picked in the list, and the download is on offer
+
+/** Under the list: the offer to download the natural voice, the progress, or its removal. */
+function renderAlice() {
+  const el = $('tvAlice'), { state, kept, progress, problem } = alice;
+  const button = (act, label) => `<button type="button" class="btn-secondary" data-alice="${act}">${label}</button>`;
+  const kind = state === 'loading' && !kept ? 'loading' : offering ? 'offer' : aliceChosen() && kept ? 'kept' : '';
+  el.hidden = !kind;
+  if (el.dataset.kind !== kind + problem) {        // keeps the focus on a button while the bar moves
+    el.dataset.kind = kind + problem;
+    el.innerHTML = {
+      offer: `<p>${problem ? `${esc(problem)}. ` : ''}Alice is a natural voice that runs on this device's graphics card. She is a ${MB} MB download, once; your browser keeps her. What Rookie says stays on your device.</p>${button('get', problem ? 'Try again' : `Download (${MB} MB)`)}${button('no', 'Not now')}`,
+      loading: `<p id="tvAliceText" role="status"></p><progress max="100" aria-label="Download"></progress>${button('stop', 'Cancel')}`,
+      kept: `<p>Alice is kept in this browser.</p>${button('remove', 'Remove')}`,
+    }[kind] ?? '';
+    if (kind === 'offer') el.scrollIntoView({ block: 'nearest' });
+  }
+  if (kind !== 'loading') return;
+  const pct = Math.floor(progress * 100), text = pct < 100 ? 'Downloading Alice. The show can go on meanwhile.' : 'Getting Alice ready…';
+  el.querySelector('progress').value = pct;
+  if ($('tvAliceText').textContent !== text) $('tvAliceText').textContent = text;
+}
+
+/** Change something about the voice, carrying on from the start of this beat if playing. */
+function withPause(change) {
+  const playing = !!S.show?.ctrl;
+  pauseShow();
+  change();
+  renderVoices();
+  renderControls();
+  if (playing) play();
+}
+
+async function downloadAlice() {
+  offering = false;
+  const loading = loadAlice();
+  renderVoices();
+  if (!await loading) {
+    if (alice.state === 'failed') { offering = true; renderVoices(); }
+    return;
+  }
+  setVoice('alice');                    // from the next sentence on
+  renderVoices();
+  renderControls();
+  prepareAhead();
+  toast('Alice is ready. She takes over from the next line.', 'info');
+}
+
+function aliceAction(act) {
+  if (act === 'get') downloadAlice();
+  else if (act === 'no') { offering = false; renderVoices(); $('tvSpeaker').focus(); }
+  else if (act === 'stop') { closeAlice(); renderVoices(); $('tvSpeaker').focus(); }
+  else withPause(() => { setVoice(''); removeAlice().then(renderVoices); $('tvSpeaker').focus(); });
 }
 
 /** Start the show over the finished review. */
@@ -251,7 +354,9 @@ export function startShow() {
   if (board.drawing) board.setDrawing(false);
   if (!$('tvStage').firstElementChild) $('tvStage').innerHTML = `${studioSvg()}<div class="tv-think" aria-hidden="true"><i></i><i></i><i></i></div>`;
   $('tvTitle').textContent = S.show.title;
+  offering = false;
   renderVoices();
+  findAlice().then(() => { if (S.show) renderVoices(); });
   $('tvBar').setAttribute('aria-valuemax', String(S.show.beats.length));
   $('tvChapters').innerHTML = S.show.chapters.map((c, k) =>
     `<li><button type="button" data-beat="${c.beat}"><span>${k + 1}</span>${esc(c.title)}</button></li>`).join('');
@@ -264,6 +369,7 @@ export function stopShow() {
   if (!S.show) return;
   S.show.ctrl?.abort();
   S.show = null;
+  restAlice();
   $('tvStage').classList.remove('thinking');
   tvRookieEl()?.classList.remove('talking');
   stage.board.setMarks(null);
@@ -288,24 +394,32 @@ export function bindTv() {
   $('tvExit').addEventListener('click', leaveShow);
   $('tvSpeed').addEventListener('click', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; renderControls(); });
   $('tvVoice').addEventListener('click', () => {
-    const playing = !!S.show?.ctrl;
-    pauseShow();
-    setVoiceOn(!isVoiceOn());
-    renderControls();
-    if (playing) play();
+    withPause(() => setVoiceOn(!isVoiceOn()));
   });
   $('tvChapters').addEventListener('click', (e) => {
     const b = e.target.closest('[data-beat]');
     if (b) seek(parseInt(b.dataset.beat, 10));
   });
   $('tvSpeaker').addEventListener('change', (e) => {
-    const playing = !!S.show?.ctrl;
-    pauseShow();
-    setVoice(e.target.value);
-    setVoiceOn(true);
-    renderVoices();
-    renderControls();
-    if (playing) play();
+    const id = e.target.value;
+    offering = id === 'alice' && !alice.kept && alice.state !== 'loading';
+    if (offering || (id === 'alice' && !alice.kept)) { renderVoices(); return; }
+    if (alice.state === 'loading' && !alice.kept) closeAlice();       // another voice after all
+    withPause(() => { setVoice(id); setVoiceOn(true); });
+  });
+  $('tvAlice').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-alice]');
+    if (b) aliceAction(b.dataset.alice);
+  });
+  findAlice();                          // looked up early, so she is in the list from the start
+  let lastState = alice.state;
+  onAlice(() => {
+    if (alice.state === 'failed' && aliceChosen()) {
+      setVoice('');
+      toast(`${alice.problem}, so Rookie is using another voice.`, 'info');
+    }
+    if (!S.show) return;
+    if (alice.state !== lastState) { lastState = alice.state; renderVoices(); renderControls(); } else renderAlice();
   });
   onVoices(() => { if (S.show) { renderVoices(); renderControls(); } });
 }

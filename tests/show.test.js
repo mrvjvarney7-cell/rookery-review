@@ -7,6 +7,8 @@ import { buildShow as build, canShow, spoken, sayNames, MOVE } from '../js/rooki
 import { PHRASES, Phrasebook, seeded } from '../js/rookie/phrases.js';
 import { openingIdea, sidelines } from '../js/rookie/openingTalk.js';
 import { moveIdea, whyBad, resignReason } from '../js/rookie/why.js';
+import { alice, forAlice, prepareLines, sayLine } from '../js/look/alice.js';
+import { DOWNLOAD } from '../js/look/aliceFiles.js';
 import { forSpeech, voiceName, voiceScore } from '../js/look/voice.js';
 import { SAMPLE_PGN } from '../js/ui/reviewRun.js';
 import { CLASSES } from '../js/review/classes.js';
@@ -149,6 +151,18 @@ test('voice: names and the order of the voices', () => {
   assertEqual(voiceName(v('Google UK English Female')), 'UK English Female');
   assertEqual(voiceName(v('Samantha', 'en_US')), 'Samantha (US)');
   assert(voiceScore(v('Microsoft Hazel')) > voiceScore(v('Microsoft George')));
+});
+
+test('natural voice: spelling, files, and nothing loaded unasked', async () => {
+  assertEqual(forAlice('takes a4, then e5: the a-file in the Ruy Lopez'), 'takes A4, then E 5: the a-file in the Rooey Lopez');
+  prepareLines([['Hello.']]);
+  assertEqual(await sayLine(['Hello.'], {}), false);
+  assert(alice.state === 'none' || alice.state === 'offered', alice.state);
+  const size = async (f) => Number((await fetch(`../voice/${f}`, { method: 'HEAD' })).headers.get('Content-Length'));
+  const sizes = await Promise.all(['model.onnx.0', 'model.onnx.1', 'model.onnx.2', 'model.onnx.3', 'ort-wasm-simd-threaded.jsep.wasm'].map(size));
+  const total = sizes.reduce((a, b) => a + b);
+  assert(sizes.every((n) => n > 0 && n < 100e6) && Math.abs(total - DOWNLOAD) < 1e6, `${total} bytes`);
+  for (const f of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'bf_alice.bin', 'kokoro.web.js', 'ort-wasm-simd-threaded.jsep.mjs']) assert(await size(f) > 0, f);
 });
 
 test('why: what a move does', () => {
