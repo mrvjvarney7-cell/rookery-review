@@ -1,9 +1,10 @@
-// themes.js - board themes, piece sets, app colours and the reactions switch, chosen in the
+// themes.js - board themes, piece sets, app colours, backgrounds and the reactions switch, chosen in the
 // Themes menu and remembered with the other settings (settings.js).
 //
 //   initThemes(buttonEl, { onPieceSet(set) })   applies the saved choice, wires the Themes
 //                                               button's menu and reports the piece set to use
 
+import { BACKDROPS } from './backdrops.js';
 import { PIECE_SETS, DEFAULT_SET, pieceUrl, preloadSet } from './pieces.js';
 import { getSettings, setSettings, SETTING_DEFAULTS } from './settings.js';
 
@@ -28,7 +29,7 @@ export const APP_THEMES = {
 };
 
 /** The settings this menu chooses; Reset puts only these back. */
-const MENU_KEYS = ['board', 'set', 'app', 'reactions', 'shortcuts'];
+const MENU_KEYS = ['board', 'set', 'app', 'backdrop', 'reactions', 'shortcuts'];
 
 /** Relative luminance of '#rrggbb' (WCAG). */
 function luminance(hex) {
@@ -54,6 +55,7 @@ function applyTheme(s, onPieceSet) {
   root.setProperty('--panel', a.panel);
   root.setProperty('--panel-2', a.panel2);
   root.setProperty('--panel-3', a.panel3);
+  root.setProperty('--backdrop', (BACKDROPS[s.backdrop] || BACKDROPS.plain).css);
   const set = PIECE_SETS[s.set] ? s.set : DEFAULT_SET;   // older saved designs fall back
   preloadSet(set);
   onPieceSet(set);
@@ -75,13 +77,19 @@ function buildMenu(menu) {
       <span class="th-app-sw" style="--a:${t.bg};--b:${t.panel3}"></span>
       <span class="th-name">${t.name}</span>
     </button>`).join('');
+  const backdropItems = Object.entries(BACKDROPS).map(([k, t]) => `
+    <button type="button" class="th-opt th-backdrop" data-kind="backdrop" data-key="${k}" title="${t.name}">
+      <span class="th-bd"><i></i></span>
+      <span class="th-name">${t.name}</span>
+    </button>`).join('');
   menu.innerHTML = `
     <div class="th-head">Themes<button type="button" class="th-reset" data-reset>Reset</button></div>
     <div class="th-sec">Board</div><div class="th-grid">${boardItems}</div>
     <div class="th-sec">Pieces · traditional</div><div class="th-grid th-grid-4">${setItems('traditional')}</div>
     <div class="th-sec">Pieces · other styles</div><div class="th-grid th-grid-4">${setItems('other')}</div>
     <div class="th-credit">Piece sets by their artists, via the Lichess project. <a href="credits.html" target="_blank" rel="noopener">Credits &amp; licences</a></div>
-    <div class="th-sec">Background</div><div class="th-grid th-grid-4">${appItems}</div>
+    <div class="th-sec">Colour</div><div class="th-grid th-grid-4">${appItems}</div>
+    <div class="th-sec">Background</div><div class="th-grid th-grid-4">${backdropItems}</div>
     <div class="th-sec">Reactions to big moves</div><div class="th-grid th-grid-2">
       <button type="button" class="th-opt th-toggle" data-kind="reactions" data-key="on"><span class="th-name">Animated</span></button>
       <button type="button" class="th-opt th-toggle" data-kind="reactions" data-key="off"><span class="th-name">Off</span></button>
@@ -90,6 +98,7 @@ function buildMenu(menu) {
       <button type="button" class="th-opt th-toggle" data-kind="shortcuts" data-key="on"><span class="th-name">On</span></button>
       <button type="button" class="th-opt th-toggle" data-kind="shortcuts" data-key="off"><span class="th-name">Off</span></button>
     </div>`;
+  for (const el of menu.querySelectorAll('.th-backdrop')) el.querySelector('i').style.background = BACKDROPS[el.dataset.key].css;
 }
 
 function markActive(menu, s) {

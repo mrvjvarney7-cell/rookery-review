@@ -1,5 +1,6 @@
 import { test, assert } from './harness.js';
 import { BOARD_THEMES } from '../js/look/themes.js';
+import { BACKDROPS } from '../js/look/backdrops.js';
 import { SETTING_DEFAULTS } from '../js/look/settings.js';
 import { CLASS_LABELS, CLASS_COLORS, icon } from '../js/look/icons.js';
 import { CLASSES, CLASS_PHRASE } from '../js/review/classes.js';
@@ -29,8 +30,21 @@ test('pages: images have alt text, fields and buttons have names, own links work
 test('pages: the privacy page names what the site saves', async () => {
   const text = (await load('privacy.html')).body.textContent;
   for (const key of ['rookery-review-theme', 'rookery-review-sound']) assert(text.includes(key), key);
-  assert(Object.keys(SETTING_DEFAULTS).join() === 'board,set,app,reactions,sound,voice,speaker,shortcuts', 'a new setting: update privacy.html');
+  assert(Object.keys(SETTING_DEFAULTS).join() === 'board,set,app,backdrop,reactions,sound,voice,speaker,shortcuts', 'a new setting: update privacy.html');
   assert(Object.keys(BOARD_THEMES).length > 0);
+});
+
+test('look: every background is drawn, and nothing is fetched for it', async () => {
+  assert(BACKDROPS[SETTING_DEFAULTS.backdrop].css === 'none', 'plain unless chosen');
+  for (const [key, { name, css }] of Object.entries(BACKDROPS)) {
+    assert(name && (key === 'plain' || CSS.supports('background', css)), key);
+    for (const [, url] of css.matchAll(/url\("([^"]+)"\)/g)) {
+      assert(url.startsWith('data:image/svg+xml,'), key);
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+    }
+  }
 });
 
 test('look: the default board exists, and every move class has a label, phrase and its own badge', () => {
