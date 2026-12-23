@@ -3,7 +3,7 @@
 //
 // S.retry = {ply, fen, color, cls, bestUci, bestSan, bestPvSan, playedUci, playedSan,
 //            winBefore, status: 'waiting'|'checking'|'solved'|'revealed', msg, tries,
-//            hinted, doneFen, prevOrientation}
+//            hinted, doneFen, prevOrientation, done: Set of plies tried in this run}
 
 import { Board } from '../chess/chess.js';
 import { terminalScore, povWin } from '../engine/score.js';
@@ -46,11 +46,13 @@ export function startRetry(ply) {
   const rm = S.review?.moves[ply - 1];
   if (!rm?.bestUci || S.running) return;
   const prevOrientation = S.retry ? S.retry.prevOrientation : S.orientation;
+  const done = S.retry?.color === rm.color ? S.retry.done : new Set();
+  done.add(ply);
   stage.board.setMarks(null);
   S.retry = { ply, fen: fenAtPly(S.game, ply - 1), color: rm.color, cls: rm.classification,
     bestUci: rm.bestUci, bestSan: rm.bestSan, bestPvSan: rm.bestPvSan, playedUci: rm.uci, playedSan: rm.san,
     winBefore: povWin(rm.winBefore, rm.color), status: 'waiting', msg: '', tries: 0, hinted: false,
-    doneFen: null, prevOrientation };
+    doneFen: null, prevOrientation, done };
   const want = rm.color === 'w' ? 'white' : 'black';
   if (S.orientation !== want) { S.orientation = want; stage.board.setOrientation(want); }
   if (S.tab === 'summary') setTab('moves');
@@ -145,7 +147,7 @@ export function retryBubble() {
   if (R.status === 'solved' || R.status === 'revealed') {
     head = `<span class="bh-title">${R.status === 'solved' ? 'Nicely done!' : 'Here\'s the answer'}</span>`;
     body = esc(R.msg) + (R.bestPvSan.length ? bestLineHtml(R.bestPvSan) : '');
-    const nx = nextRetryPly(S.review.moves, R.ply, R.color);
+    const nx = nextRetryPly(S.review.moves, R.ply, R.color, R.done);
     acts = (nx ? button('next', `Next ${who} mistake`, true) : '') + button('stop', 'Back to the game');
   } else {
     head = `<span class="bh-title">Retry: find a better move for ${who}</span>`;
@@ -167,7 +169,7 @@ export function onCoachClick(e) {
   else if (act === 'answer') showAnswer();
   else if (act === 'stop') stopRetry();
   else if (act === 'next') {
-    const nx = nextRetryPly(S.review.moves, S.retry.ply, S.retry.color);
+    const nx = nextRetryPly(S.review.moves, S.retry.ply, S.retry.color, S.retry.done);
     if (nx) startRetry(nx);
   }
 }

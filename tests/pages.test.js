@@ -3,7 +3,8 @@ import { BOARD_THEMES } from '../js/look/themes.js';
 import { BACKDROPS } from '../js/look/backdrops.js';
 import { SETTING_DEFAULTS } from '../js/look/settings.js';
 import { CLASS_LABELS, CLASS_COLORS, icon } from '../js/look/icons.js';
-import { CLASSES, CLASS_PHRASE } from '../js/review/classes.js';
+import { SESSION_KEY } from '../js/ui/session.js';
+import { CLASSES, CLASS_PHRASE, SUMMARY_CLASSES, CLASS_MEANING } from '../js/review/classes.js';
 
 const PAGES = ['index.html', 'credits.html', 'privacy.html', 'terms.html'];
 const load = async (page) => new DOMParser().parseFromString(
@@ -29,7 +30,7 @@ test('pages: images have alt text, fields and buttons have names, own links work
 
 test('pages: the privacy page names what the site saves', async () => {
   const text = (await load('privacy.html')).body.textContent;
-  for (const key of ['rookery-review-theme', 'rookery-review-sound']) assert(text.includes(key), key);
+  for (const key of ['rookery-review-theme', 'rookery-review-sound', SESSION_KEY]) assert(text.includes(key), key);
   assert(Object.keys(SETTING_DEFAULTS).join() === 'board,set,app,backdrop,reactions,sound,voice,speaker,shortcuts', 'a new setting: update privacy.html');
   assert(Object.keys(BOARD_THEMES).length > 0);
 });
@@ -50,5 +51,6 @@ test('look: every background is drawn, and nothing is fetched for it', async () 
 test('look: the default board exists, and every move class has a label, phrase and its own badge', () => {
   assert(BOARD_THEMES[SETTING_DEFAULTS.board], 'default board');
   for (const c of CLASSES) assert(CLASS_LABELS[c] && CLASS_PHRASE[c] && icon(c).includes(CLASS_COLORS[c]), c);
+  for (const c of SUMMARY_CLASSES) assert(CLASS_MEANING[c], `${c}: no meaning for the key`);
   assert(new Set(CLASSES.map((c) => icon(c))).size === CLASSES.length, 'badges differ');
 });

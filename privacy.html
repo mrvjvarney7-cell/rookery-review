@@ -16,7 +16,8 @@
 
   <h2>Games you review</h2>
   <p>Games you paste or play are analysed by a chess engine running in your own browser. They are not sent to us or to anyone
-  else, and they are gone when you close or refresh the page.</p>
+  else. The review is gone when you close or refresh the page; the game's text stays in the box until you clear it or close the
+  tab (see below).</p>
   <p>In RookieTV, Rookie speaks with your browser's built-in speech. Unless you choose otherwise, the site only uses voices
   that your browser reports as running on your own device; if there are none, Rookie uses captions instead. If you pick one of
   the voices listed as online, your browser sends the text Rookie speaks, which includes the players' names and the moves, to
@@ -26,10 +27,10 @@
   what Rookie says is not sent anywhere.</p>
 
   <h2>Loading games by username</h2>
-  <p>If you enter a username and press Load, your browser asks Chess.com or Lichess (whichever you chose) for that player's
+  <p>If you enter a username and press Find my games, your browser asks Chess.com or Lichess (whichever you chose) for that player's
   recent public games. That site receives the username and, as with any website, your IP address and browser details, and
   handles them under its own policy: <a href="https://www.chess.com/legal/privacy">Chess.com</a>,
-  <a href="https://lichess.org/privacy">Lichess</a>. Nothing is requested until you press Load. We don't receive or keep the
+  <a href="https://lichess.org/privacy">Lichess</a>. Nothing is requested until you press the button. We don't receive or keep the
   username or the games.</p>
 
   <h2>What is saved on your device</h2>
@@ -37,9 +38,12 @@
   colours, piece set, background, sound, whether Rookie speaks and with which voice, reactions and keyboard shortcuts. This is not a cookie, it doesn't identify you, and
   it never leaves your device. The entry is named <code>rookery-review-theme</code> (older visits may also have
   <code>rookery-review-sound</code>). It stays until you delete it.</p>
+  <p>So that a refresh doesn't lose your game, the game in the box, the username and site you last loaded, and the analysis
+  depth are kept in your browser's session storage, under <code>rookery-review-game</code>. That belongs to the one tab, never
+  leaves your device, and is deleted by your browser when the tab is closed for good.</p>
   <p>If you download the natural voice, about 165 MB of it is kept in your browser's cache storage until you press Remove under
   the voice list in RookieTV, or the button below.</p>
-  <p><button type="button" id="forget">Delete my saved settings and voice</button> <span id="forgotten" role="status"></span></p>
+  <p><button type="button" id="forget">Delete my saved settings, game and voice</button> <span id="forgotten" role="status"></span></p>
 
   <h2>Hosting</h2>
   <p>The site is hosted on GitHub Pages. GitHub logs visitors' IP addresses for security purposes. We don't have access to
@@ -53,7 +57,7 @@
   <script>
     document.getElementById('forget').addEventListener('click', async () => {
       let text = 'Deleted.';
-      try { for (const k of ['rookery-review-theme', 'rookery-review-sound']) localStorage.removeItem(k); }
+      try { for (const k of ['rookery-review-theme', 'rookery-review-sound']) localStorage.removeItem(k); sessionStorage.removeItem('rookery-review-game'); }
       catch { text = 'Your browser blocks storage for this site, so nothing is saved.'; }
       try { for (const k of ['transformers-cache', 'kokoro-voices']) await caches.delete(k); } catch { /* storage is blocked */ }
       document.getElementById('forgotten').textContent = text;

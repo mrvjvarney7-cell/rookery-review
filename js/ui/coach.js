@@ -53,8 +53,8 @@ function exploringBubble() {
 function summaryBubble() {
   const { players, opening } = S.review;
   const body = !totalPlies(S) ? 'This game has no moves to review.'
-    : `White accuracy <b>${acc(players.w)}</b> vs Black <b>${acc(players.b)}</b>.`
-      + (opening ? ` Opening: <b>${esc(opening)}</b>.` : '') + ` ${RESULT_TEXT[S.game.result] || ''}`;
+    : [RESULT_TEXT[S.game.result], opening && `Opening: <b>${esc(opening)}</b>.`].filter(Boolean).join(' ')
+      || `White accuracy <b>${acc(players.w)}</b>, Black <b>${acc(players.b)}</b>.`;
   return coachHtml('<span class="bh-title">Game summary</span>', body);
 }
 

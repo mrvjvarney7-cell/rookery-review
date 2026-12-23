@@ -2,13 +2,14 @@
 // classes (clicking a count jumps to the next such move).
 
 import { canShow } from '../rookie/show.js';
-import { rookieNotes } from '../rookie/rookie.js';
-import { SUMMARY_CLASSES } from '../review/classes.js';
+import { rookieNotes, retryPlies } from '../rookie/rookie.js';
+import { SUMMARY_CLASSES, CLASS_MEANING } from '../review/classes.js';
 import { icon, coachSvg, classText, CLASS_LABELS } from '../look/icons.js';
 import { SIDE } from '../chess/words.js';
 import { S } from './state.js';
 import { cursorPly, playerInfo } from './position.js';
 import { shownHeaders } from './boardPanel.js';
+import { sideOf } from './gamesView.js';
 import { $, esc } from './dom.js';
 
 const nameOf = (color) => playerInfo(shownHeaders(), color).name;
@@ -17,8 +18,27 @@ function accuracyCard(color) {
   const { accuracy, rating } = S.review.players[color];
   return `<div class="acc-card ${color}"><div class="acc-name"><span class="pavatar small ${color}">${color === 'w' ? '♔' : '♚'}</span><span>${esc(nameOf(color))}</span></div>`
     + `<div class="acc-box">${typeof accuracy === 'number' ? accuracy.toFixed(1) : '–'}</div><div class="acc-label">Accuracy</div>`
-    + `<div class="acc-rating">${rating != null ? `<span>Estimated game rating</span><b>${esc(rating)}</b>` : ''}</div></div>`;
+    + `<div class="acc-rating">${rating != null ? `<span>Rough guess, one game</span><b>≈ ${Math.round(rating / 50) * 50} rating</b>` : ''}</div></div>`;
 }
+
+/** Straight to the mistakes: the visitor's own when their username was loaded, else a choice of side. */
+function retryStartHtml() {
+  if (S.play && S.game.result === '*') return '';      // still being played
+  const { White: white, Black: black } = shownHeaders();
+  const mine = S.loadedUser && sideOf({ white, black }, S.loadedUser);
+  const sides = ['w', 'b'].map((c) => ({ c, plies: retryPlies(S.review.moves, c) })).filter(({ plies }) => plies.length);
+  const count = (n) => `${n} mistake${n > 1 ? 's' : ''}`;
+  if (mine) {
+    const own = sides.find(({ c }) => c === mine[0]);
+    return own ? `<button type="button" class="btn-primary" data-retry="${own.plies[0]}">Retry my ${count(own.plies.length)}</button>` : '';
+  }
+  if (!sides.length) return '';
+  return '<p>Which side were you? Find the moves you missed.</p>'
+    + `<div>${sides.map(({ c, plies }) => `<button type="button" class="btn-primary" data-retry="${plies[0]}">${SIDE[c]}: ${count(plies.length)}</button>`).join('')}</div>`;
+}
+
+const labelKeyHtml = () => SUMMARY_CLASSES.map((cls) => `<div><dt>${icon(cls, 18)}${CLASS_LABELS[cls]}</dt><dd>${CLASS_MEANING[cls]}</dd></div>`).join('')
+  + "<div><dt>Accuracy</dt><dd>How close a side's moves came to the engine's choices, out of 100.</dd></div>";
 
 function notesHtml() {
   if (S.play && S.game.result === '*' && S.game.moves.length < 20) return '';   // too early to judge
@@ -40,6 +60,8 @@ function countButton(n, cls, color) {
 export function renderSummary() {
   const { w, b } = S.review.players;
   $('tvBtn').hidden = !canShow(S.review);
+  $('retryStart').innerHTML = retryStartHtml();
+  $('labelKey').innerHTML = labelKeyHtml();
   $('accCards').innerHTML = accuracyCard('w') + accuracyCard('b');
   $('rookieNotes').innerHTML = notesHtml();
   $('classTable').innerHTML = `<thead><tr><th>${esc(nameOf('w'))}</th><th></th><th>${esc(nameOf('b'))}</th></tr></thead><tbody>`

@@ -26,7 +26,7 @@ import { rookieEl } from './coach.js';
 import { buildMoveList } from './moveList.js';
 import { renderSummary } from './summaryView.js';
 import { clearGame, showView, renderGraph } from './reviewRun.js';
-import { $, toast, errMsg } from './dom.js';
+import { $, toast, errMsg, showUnderBoard } from './dom.js';
 
 const MOVE_TIME = 3000;   // ms: the longest one position may keep the player waiting
 
@@ -48,6 +48,7 @@ export function startPlay() {
   setGame(newGame(start));
   setTab('moves');
   render();
+  showUnderBoard($('coach'));
   check();
 }
 

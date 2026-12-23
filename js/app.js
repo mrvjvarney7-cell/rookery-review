@@ -21,17 +21,17 @@ import { icon, uiIcon, logoSvg, coachSvg, svgUrl } from './look/icons.js';
 import { S, stage } from './ui/state.js';
 import { totalPlies, scoreAt } from './ui/position.js';
 import { goTo, prev, next, backToGame, showLineMove, playMove, playLine, flip, toggleBest, setTab } from './ui/nav.js';
-import { startReview, cancelReview, resetToStart, previewInput, pickGame, loadSample, showStart } from './ui/reviewRun.js';
+import { startReview, cancelReview, resetToStart, previewInput, renderStartButtons, pickGame, showStart } from './ui/reviewRun.js';
 import { startPlay, takeBack, keepLine } from './ui/playMode.js';
 import { startShow, bindTv, pauseShow, togglePlay, skip } from './ui/tv.js';
-import { loadGames } from './ui/gamesView.js';
+import { loadGames, tryOtherSite } from './ui/gamesView.js';
 import { startRetry, onCoachClick } from './ui/retry.js';
 import { scheduleLive, stopLive } from './ui/live.js';
 import { bindExplainHover } from './ui/explainView.js';
 import { renderPlayers, renderArrows, lineArrow, renderDrawButtons, toggleDrawing } from './ui/boardPanel.js';
 import { renderNavState } from './ui/moveList.js';
 import { nextOfClass } from './ui/summaryView.js';
-import { $, keepLayoutInWindow } from './ui/dom.js';
+import { $, keepLayoutInWindow, showUnderBoard } from './ui/dom.js';
 
 function createStage() {
   stage.board = new BoardView($('board'), { onMove: (m, info) => playMove(m, info?.dragged), onDraw: renderDrawButtons });
@@ -72,18 +72,23 @@ function bindStartScreen() {
   $('playBtn').addEventListener('click', startPlay);
   $('cancelBtn').addEventListener('click', cancelReview);
   $('btnNew').addEventListener('click', resetToStart);
-  $('sampleLink').addEventListener('click', loadSample);
   $('clearLink').addEventListener('click', () => { $('pgnInput').value = ''; previewInput(); $('pgnInput').focus(); });
   let previewTimer = 0;
-  $('pgnInput').addEventListener('input', () => { clearTimeout(previewTimer); previewTimer = setTimeout(previewInput, 250); });
+  $('pgnInput').addEventListener('input', () => { renderStartButtons(); clearTimeout(previewTimer); previewTimer = setTimeout(previewInput, 250); });
   $('userForm').addEventListener('submit', loadGames);
   onClick('gamesList', '.game-item', (b) => pickGame(parseInt(b.dataset.i, 10)));
-  $('gamesList').addEventListener('dblclick', (e) => { if (e.target.closest('.game-item')) startReview(); });
+  onClick('gamesList', '[data-try]', (b) => tryOtherSite(b.dataset.try));
+}
+
+/** A tab the visitor chose; on a stacked layout its contents start right under the board. */
+function openTab(tab) {
+  setTab(tab);
+  if (tab !== 'summary') showUnderBoard($('tabs'));
 }
 
 function toggleLines() {
   S.showLines = !S.showLines;
-  if (S.showLines && S.review && S.tab !== 'moves') setTab('moves');
+  if (S.showLines && S.review && S.tab !== 'moves') openTab('moves');
   renderNavState();
   scheduleLive();
 }
@@ -99,7 +104,7 @@ function bindReviewScreen() {
   onClick('playerBottom', '[data-clear]', () => stage.board.clearDrawings());
   $('btnBest').addEventListener('click', toggleBest);
   $('btnLines').addEventListener('click', toggleLines);
-  onClick('tabs', '.tab', (t) => setTab(t.dataset.tab));
+  onClick('tabs', '.tab', (t) => openTab(t.dataset.tab));
   bindExplainHover();
   $('coachBubble').addEventListener('click', (e) => {
     onCoachClick(e);
@@ -112,7 +117,8 @@ function bindReviewScreen() {
     if (r) startRetry(parseInt(r.dataset.retry, 10));
     else if (g) goTo(parseInt(g.dataset.ply, 10));
   });
-  $('reviewMovesBtn').addEventListener('click', () => { setTab('moves'); if (S.ply === 0 && totalPlies(S)) goTo(1); });
+  onClick('retryStart', '[data-retry]', (b) => startRetry(parseInt(b.dataset.retry, 10)));
+  $('reviewMovesBtn').addEventListener('click', () => { setTab('moves'); goTo(S.ply || 1); });
   $('tvBtn').addEventListener('click', () => startShow());
   onClick('moveList', '.mcell[data-ply]', (c) => goTo(parseInt(c.dataset.ply, 10)));
   onClick('classTable', '.ccount', (b) => { const ply = nextOfClass(b.dataset.cls, b.dataset.color); if (ply) goTo(ply); });

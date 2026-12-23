@@ -34,3 +34,13 @@ export const CLASS_PHRASE = {
 
 /** The error classes as a noun: "13. Nxe5, a blunder". */
 export const ERROR_NAME = { inaccuracy: 'an inaccuracy', mistake: 'a mistake', miss: 'a missed chance', blunder: 'a blunder' };
+
+/** What each label means, for the key under the summary table (the rules are in analysis.js). */
+export const CLASS_MEANING = {
+  brilliant: 'A strong move that gives up material.', great: 'The one good move, when it mattered.',
+  best: "The engine's first choice.", excellent: 'Nearly as good as the top move.',
+  good: 'Fine, though a little better was there.', sly: 'Not the best move, but it sets a trap.',
+  book: 'A known opening move.', inaccuracy: 'Costs about 5 to 10% of the winning chances.',
+  mistake: 'Costs about 10 to 20%.', miss: 'The opponent slipped, and this let them off.',
+  blunder: 'Costs 20% or more.',
+};

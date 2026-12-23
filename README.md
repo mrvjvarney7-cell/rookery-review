@@ -4,7 +4,7 @@ Chess game review in the browser with Rookery2 (WebAssembly). Paste a PGN or loa
 recent games by Chess.com / Lichess username, and every move is classified (Stunner,
 Sharp, Top move, Strong, Solid, Sly, Theory, Inaccuracy, Mistake, Missed chance, Blunder), with accuracy,
 an estimated game rating, an eval graph and live engine lines. Rookie the rook coaches: she
-writes notes on each game, lets you retry your mistakes, and her Explain tab gives
+writes notes on each game, takes you through your own mistakes to find something better, and her Explain tab gives
 plain-English reasons for the evaluation.
 
 "Play moves yourself" starts an empty game instead: make both sides' moves on the board and
@@ -17,6 +17,9 @@ the graphics card after a 185 MB download. She covers the
 opening and its sidelines, both sides' plans, why each mistake was one, and what-ifs.
 
 It is a static site: no server, no build step.
+
+On a phone the board stays pinned above Rookie's comment while you step through the moves. The
+game, username and depth survive a refresh, in that tab only.
 
 ## Run locally
 
@@ -39,7 +42,7 @@ Playwright, as CI does.
 | `js/review/` | `analysis.js` (classification, accuracy), `liveReview.js` (a game still being played), `secondLook.js` (a deeper search of sacrifices marked as errors), `traps.js` (does the tempting capture backfire?), `classes.js`, `comments.js`, `exchange.js`, `openings.js` + `data/openings.txt` |
 | `js/rookie/` | `rookie.js` (notes, retry rules), `show.js` (the RookieTV script), `phrases.js` (Rookie's lines), `openingTalk.js` (openings and sidelines), `why.js` (what moves do and what went wrong), `spoken.js` (moves and names read aloud), `explain.js` + `mainline.js` (Explain tab) |
 | `js/look/` | `board.js`, `graph.js`, `icons.js`, `pieces.js`, `themes.js`, `settings.js`, `sounds.js`, `voice.js` (the browser's voices), `alice.js` + `aliceWorker.js` (the natural voice, from `voice/`), `reactions.js` |
-| `js/ui/` | `state.js`, `position.js`, `nav.js`, `reviewRun.js`, `playMode.js`, `lineReview.js` (labels side-line moves), `tv.js` (RookieTV) and one module per panel (`boardPanel`, `coach`, `retry`, `moveList`, `live`, `mateSound`, `explainView`, `summaryView`, `gamesView`) |
+| `js/ui/` | `state.js`, `position.js`, `session.js` (what a refresh keeps), `nav.js`, `reviewRun.js`, `playMode.js`, `lineReview.js` (labels side-line moves), `tv.js` (RookieTV) and one module per panel (`boardPanel`, `coach`, `retry`, `moveList`, `live`, `mateSound`, `explainView`, `summaryView`, `gamesView`) |
 
 ## The engine
 

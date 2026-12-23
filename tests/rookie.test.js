@@ -1,5 +1,5 @@
 import { test, assert, assertEqual, assertDeepEqual } from './harness.js';
-import { rookieNotes, judgeRetry, moveLoss, nextRetryPly, retryHint } from '../js/rookie/rookie.js';
+import { rookieNotes, judgeRetry, moveLoss, nextRetryPly, retryPlies, retryHint } from '../js/rookie/rookie.js';
 import { povWin } from '../js/engine/score.js';
 import { moveLabel } from '../js/chess/words.js';
 
@@ -45,6 +45,9 @@ test('rookie: notes pick the biggest slip, best moment, turning point, tips', ()
   assertEqual(nextRetryPly(moves, 0, 'b'), 2);
   assertEqual(nextRetryPly(moves, 2, 'b'), 4);
   assertEqual(nextRetryPly(moves, 0, 'w'), 0);
+  // Started from a later mistake: the earlier ones still come up, each once.
+  assertEqual(nextRetryPly(moves, 4, 'b', new Set([4])), retryPlies(moves, 'b').find((p) => p > 4) ?? 2);
+  assertEqual(nextRetryPly(moves, 4, 'b', new Set(retryPlies(moves, 'b'))), 0);
   assert(tips.includes('Ann made no inaccuracies or worse. A clean game.'), tips.join(' | '));
   assert(tips.some((t) => /All of Bob's 3 errors came in the opening/.test(t)), tips.join(' | '));
 });

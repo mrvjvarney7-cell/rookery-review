@@ -15,7 +15,7 @@ import { renderExplain } from './explainView.js';
 import { soundMateMove, dropMateSound } from './mateSound.js';
 import { checkLine } from './lineReview.js';
 import { atPlayEnd, addMove } from './playMode.js';
-import { $ } from './dom.js';
+import { $, showUnderBoard } from './dom.js';
 
 let lastRenderedFen = null;
 
@@ -74,6 +74,13 @@ export function render({ animate = false } = {}) {
   scheduleLive();
 }
 
+/** Stacked layout: the board stays in sight wherever its position is what the page is about
+ *  (moves, explanations, the show), and scrolls away with the summary. */
+export function pinBoard() {
+  const reviewing = !$('runView').hidden && !S.running && S.tab !== 'summary';
+  document.documentElement.classList.toggle('board-pinned', reviewing || !$('tvView').hidden);
+}
+
 export function setTab(tab) {
   S.tab = tab;
   for (const [name, id] of [['summary', 'Summary'], ['moves', 'Moves'], ['explain', 'Explain']]) {
@@ -81,6 +88,7 @@ export function setTab(tab) {
     $(`tab${id}`).setAttribute('aria-selected', String(tab === name));
     $(`pane${id}`).hidden = S.running || tab !== name;
   }
+  pinBoard();
   if (tab !== 'explain') stage.board.setMarks(null);
   $('panelBody').classList.toggle('moves-mode', !S.running && tab === 'moves' && !$('runView').hidden);
   if (tab === 'moves') { renderEngineLines(); renderMoveHighlight(); }
@@ -98,6 +106,7 @@ export function goTo(ply, { animate } = {}) {
   S.hoverArrow = null;
   if (S.review && target > 0 && S.tab === 'summary') setTab('moves');
   render({ animate: animate ?? Math.abs(target - prevPly) === 1 });
+  if (S.review && S.tab !== 'summary') showUnderBoard($('coach'));
 }
 
 export function prev() {
@@ -107,6 +116,7 @@ export function prev() {
     if (S.explore.idx === 0) { S.ply = S.explore.branch; S.explore = null; }
     S.hoverArrow = null;
     render({ animate: true });
+    showUnderBoard($('coach'));
     return;
   }
   if (S.ply > 0) goTo(S.ply - 1, { animate: true });
@@ -115,7 +125,7 @@ export function prev() {
 export function next() {
   if (S.running || !S.game) return;
   if (isExploring(S)) {
-    if (S.explore.idx < S.explore.line.length) { S.explore.idx++; S.hoverArrow = null; render({ animate: true }); }
+    if (S.explore.idx < S.explore.line.length) { S.explore.idx++; S.hoverArrow = null; render({ animate: true }); showUnderBoard($('coach')); }
     return;
   }
   if (S.ply < totalPlies(S)) goTo(S.ply + 1, { animate: true });

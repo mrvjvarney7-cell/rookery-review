@@ -14,12 +14,15 @@ export function moveLoss(m) {
   return Math.max(0, povWin(m.winBefore, m.color) - povWin(m.winAfter, m.color));
 }
 
-/** Ply (1-based) of `color`'s next move after ply `after` that Rookie can retry, or 0. */
-export function nextRetryPly(moves, after, color) {
-  for (let i = after; i < moves.length; i++) {
-    if (moves[i].color === color && RETRY_CLASSES.has(moves[i].classification) && moves[i].bestUci) return i + 1;
-  }
-  return 0;
+/** Plies (1-based) of `color`'s moves that Rookie can retry. */
+export const retryPlies = (moves, color) => moves
+  .flatMap((m, i) => (m.color === color && RETRY_CLASSES.has(m.classification) && m.bestUci ? [i + 1] : []));
+
+/** The next of them after ply `after`, going back to the start of the game for any that were
+ *  skipped; 0 when all are in `done` (a Set of plies). */
+export function nextRetryPly(moves, after, color, done = new Set()) {
+  const left = retryPlies(moves, color).filter((ply) => !done.has(ply));
+  return left.find((ply) => ply > after) ?? left[0] ?? 0;
 }
 
 /** The biggest slip and best moment of each side, and the turning point of the game. */

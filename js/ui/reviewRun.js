@@ -10,7 +10,8 @@ import { winPct } from '../engine/score.js';
 import { GRAPH_CLASSES } from '../review/classes.js';
 import { S, stage, engines } from './state.js';
 import { initialGameState } from './position.js';
-import { render, setTab } from './nav.js';
+import { render, setTab, pinBoard } from './nav.js';
+import { getSession, keepSession } from './session.js';
 import { stopLive, setEngineStatus, LOADING_TEXT } from './live.js';
 import { clearRetry } from './retry.js';
 import { stopPlay } from './playMode.js';
@@ -19,8 +20,8 @@ import { startShow, stopShow } from './tv.js';
 import { renderPlayers, renderEvalBar } from './boardPanel.js';
 import { renderNavState, buildMoveList } from './moveList.js';
 import { renderSummary } from './summaryView.js';
-import { sideOf, markPicked } from './gamesView.js';
-import { $, toast, errMsg } from './dom.js';
+import { sideOf, markPicked, pickSite } from './gamesView.js';
+import { $, toast, errMsg, showUnderBoard } from './dom.js';
 
 export const SAMPLE_PGN = `[Event "Casual game"]
 [Site "Paris, Opera House"]
@@ -46,7 +47,12 @@ export function showView(v) {
   $('btnNew').textContent = S.play ? 'New game' : 'New review';
   $('panelTitle').textContent = v === 'start' ? 'Analyse a game' : v === 'tv' ? 'RookieTV' : S.play ? 'Play Through' : 'Your game';
   if (v !== 'run') $('panelBody').classList.remove('moves-mode');
+  document.body.classList.toggle('at-start', v === 'start');
   $('panelBody').scrollTop = 0;
+  pinBoard();
+  // Stacked layout: the last screen may have been scrolled far past the board.
+  window.scrollTo(0, 0);
+  if (v === 'tv') showUnderBoard($('tvView'));
   // The button just pressed is gone from this screen: carry on from its title.
   if (focused !== document.body && !focused?.checkVisibility()) $('panelTitle').focus({ preventScroll: true });
 }
@@ -82,11 +88,12 @@ export function clearGame() {
   Object.assign(S, initialGameState(), { live: null });
 }
 
-/** Read the PGN box and run the review, then show it (or, with `tv`, RookieTV's show). */
+/** Read the PGN box (the sample game if it is empty) and run the review, then show it (or,
+ *  with `tv`, RookieTV's show). */
 export async function startReview({ tv = false } = {}) {
   if (S.running) return;
+  if (!$('pgnInput').value.trim()) loadSample();
   const text = $('pgnInput').value.trim();
-  if (!text) { toast('Paste a PGN first, or load the sample game.', 'info'); $('pgnInput').focus(); return; }
   let game;
   try { game = parsePgn(text); } catch (e) { toast(`Couldn't read that PGN: ${errMsg(e)}`); return; }
   const depth = parseInt($('depthSelect').value, 10) || 18;
@@ -181,6 +188,7 @@ function finishReview() {
 export function resetToStart() {
   if (S.reviewCtrl) { S.reviewCtrl.abort(); S.reviewCtrl = null; engines.disband(); setRunning(false); }
   clearGame();
+  if ($('pgnInput').value === SAMPLE_PGN) $('pgnInput').value = '';
   showView('start');
   stage.graph.setData([]);
   stage.graph.setMarkers([]);
@@ -195,10 +203,20 @@ export function cancelReview() {
   toast('Review cancelled.', 'info');
 }
 
+/** The start buttons say what they will do: review the game in the box, or the sample. */
+export function renderStartButtons() {
+  const own = !!$('pgnInput').value.trim();
+  $('startBtn').textContent = own ? 'Review this game' : 'Try a sample game';
+  $('startTvBtn').textContent = own ? 'Watch on RookieTV' : 'Watch a sample show';
+  $('clearLink').hidden = !own;
+}
+
 /** Before a review: show the pasted game's start position and players. */
 export function previewInput() {
   if (S.game) return;
   const text = $('pgnInput').value.trim();
+  renderStartButtons();
+  keepSession({ pgn: text === SAMPLE_PGN ? '' : text });
   S.preview = null;
   if (text) {
     try { S.preview = parsePgn(text); } catch { /* incomplete while typing */ }
@@ -212,7 +230,8 @@ export function previewInput() {
   renderNavState();
 }
 
-/** A game picked from the recent-games list: into the PGN box, board turned to the user. */
+/** A game picked from the recent-games list: into the PGN box, board turned to the user, and
+ *  straight into its review. */
 export function pickGame(i) {
   const g = S.games[i];
   if (!g) return;
@@ -221,17 +240,31 @@ export function pickGame(i) {
   S.orientation = sideOf(g, S.loadedUser) ?? 'white';
   stage.board.setOrientation(S.orientation);
   previewInput();
+  startReview();
 }
 
-export function loadSample() {
+function loadSample() {
   $('pgnInput').value = SAMPLE_PGN;
-  S.loadedUser = null;
   markPicked(-1);
+  S.orientation = 'white';
+  stage.board.setOrientation('white');
   previewInput();
+}
+
+/** Put back what this tab had on the start screen before a refresh. The username's games are
+ *  not asked for again until the visitor presses the button. */
+function restoreSession() {
+  const { pgn, user, site, depth } = getSession();
+  if (pgn) $('pgnInput').value = pgn;
+  if (user) { $('userInput').value = user; S.loadedUser = user; }
+  if (site) pickSite(site);
+  if ([...$('depthSelect').options].some((o) => o.value === depth)) $('depthSelect').value = depth;
+  $('depthSelect').addEventListener('change', () => keepSession({ depth: $('depthSelect').value }));
 }
 
 /** Start screen first, with the pasted game (if any) on the board. */
 export function showStart() {
+  restoreSession();
   showView('start');
   setTab('summary');
   previewInput();

@@ -35,6 +35,16 @@ export function chip(score) {
   return `<span class="eval-chip ${winPct(score) >= 50 ? 'w' : 'b'}">${esc(formatScore(score))}</span>`;
 }
 
+/** Stacked layout: scroll so `el` starts right under the board, where both can be seen. Does
+ *  nothing on wide screens, where the panel is beside the board. */
+export function showUnderBoard(el) {
+  if (window.innerWidth >= 1000 || el.hidden) return;
+  const board = document.querySelector('.board-col');
+  const pinned = getComputedStyle(board).position === 'sticky';
+  const top = pinned ? el.getBoundingClientRect().top - board.offsetHeight - 8 : board.getBoundingClientRect().top;
+  window.scrollBy(0, Math.round(top));
+}
+
 /** Desktop layout: the board size comes from a CSS formula, but fonts, zoom and display
  *  scaling make the real page a few pixels taller in some browsers, which shows a useless
  *  scrollbar. Measure the overflow and shrink the board by exactly that much (CSS --fit). */

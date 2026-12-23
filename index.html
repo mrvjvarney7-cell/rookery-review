@@ -3,13 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rookery Review · Chess analysis with Rookery2</title>
-<meta name="description" content="Free chess analysis in your browser: Rookery2 move classifications, accuracy, eval graph and engine lines.">
+<title>Rookery Review · Free chess game review</title>
+<meta name="description" content="See where your chess game was won and lost, then retry your mistakes. Free, no account, for Chess.com and Lichess games. Runs in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Rookery Review">
+<meta property="og:title" content="Rookery Review: free chess game review">
+<meta property="og:description" content="See where your game was won and lost, then retry your mistakes. No account needed.">
+<meta property="og:url" content="https://mrvjvarney7-cell.github.io/rookery-review/">
+<meta property="og:image" content="https://mrvjvarney7-cell.github.io/rookery-review/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A reviewed chess game on Rookery Review, with Rookie the rook beside the board">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1d1a25">
 <link rel="icon" id="favicon" href="data:,">
 <link rel="stylesheet" href="app.css">
 </head>
-<body>
+<body class="at-start">
 <header class="topbar">
   <a class="brand" href="./">
     <span class="brand-logo" id="brandLogo"></span>
@@ -54,44 +64,33 @@
       <section class="view" id="startView">
         <div class="coach">
           <div class="coach-id" title="Rookie, your coach"><div class="coach-avatar" data-avatar></div><span class="coach-name">Rookie</span></div>
-          <div class="bubble"><p>Hi, I'm <b>Rookie</b>! Paste a game, load one by username or play the moves yourself, and I'll review every move with <b data-engine-name>Rookery2</b>, right here in your browser.</p></div>
+          <div class="bubble"><p>Hi, I'm <b>Rookie</b>! Enter your username, pick a game, and I'll show you where it was won and lost. Free, no account needed.</p></div>
+        </div>
+
+        <div class="card">
+          <form class="user-form" id="userForm">
+            <label class="card-title" for="userInput">Your username</label>
+            <fieldset class="site-pick">
+              <legend class="sr-only">Site</legend>
+              <label><input type="radio" name="site" value="chesscom" checked><span>Chess.com</span></label>
+              <label><input type="radio" name="site" value="lichess"><span>Lichess</span></label>
+            </fieldset>
+            <div class="user-row">
+              <input id="userInput" type="text" placeholder="Username" autocomplete="off" autocapitalize="none" spellcheck="false">
+              <button type="submit" class="btn-secondary" id="loadGamesBtn">Find my games</button>
+            </div>
+          </form>
+          <div class="games-list" id="gamesList" aria-live="polite"></div>
+          <p class="form-note">Your browser asks that site directly for the public games. The username never reaches us. <a href="privacy.html">Privacy</a></p>
         </div>
 
         <div class="field">
           <div class="field-head">
-            <label for="pgnInput">PGN or FEN</label>
-            <span class="field-links">
-              <button type="button" class="link" id="sampleLink">Load sample game</button>
-              <button type="button" class="link muted" id="clearLink">Clear</button>
-            </span>
+            <label for="pgnInput">Or paste a game</label>
+            <button type="button" class="link muted" id="clearLink" hidden>Clear</button>
           </div>
-          <textarea id="pgnInput" spellcheck="false" autocomplete="off" placeholder="Paste a PGN here…&#10;&#10;[White &quot;Player&quot;]&#10;[Black &quot;Opponent&quot;]&#10;&#10;1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 …"></textarea>
-        </div>
-
-        <div class="card">
-          <div class="card-title">Load by username</div>
-          <form class="user-row" id="userForm">
-            <select id="siteSelect" aria-label="Site">
-              <option value="chesscom">Chess.com</option>
-              <option value="lichess">Lichess</option>
-            </select>
-            <input id="userInput" type="text" placeholder="Username" autocomplete="off" spellcheck="false" aria-label="Username">
-            <button type="submit" class="btn-secondary" id="loadGamesBtn">Load</button>
-          </form>
-          <p class="form-note">Your browser asks the site you choose for that player's public games. We don't see or keep the username. <a href="privacy.html">Privacy</a></p>
-          <div class="games-list" id="gamesList"></div>
-        </div>
-
-        <div class="settings">
-          <label class="setting">
-            <span>Depth</span>
-            <select id="depthSelect">
-              <option value="10">10 · Quick</option>
-              <option value="14">14 · Fast</option>
-              <option value="18" selected>18 · Standard</option>
-              <option value="22">22 · Deep</option>
-            </select>
-          </label>
+          <textarea id="pgnInput" spellcheck="false" autocomplete="off" aria-describedby="pgnHint" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 …"></textarea>
+          <p class="form-note" id="pgnHint">Paste the PGN, the game as text, from your chess site's share or download menu. A FEN position works too.</p>
         </div>
       </section>
 
@@ -123,11 +122,13 @@
         </div>
 
         <div class="pane" id="paneSummary" role="tabpanel" aria-labelledby="tabSummary">
+          <div class="retry-start" id="retryStart"></div>
           <div class="acc-cards" id="accCards"></div>
           <button type="button" class="btn-secondary" id="tvBtn" title="Sit back while Rookie talks you through the whole game">Watch on RookieTV</button>
           <div class="rookie-notes" id="rookieNotes"></div>
+          <button type="button" class="btn-secondary" id="reviewMovesBtn">Go through the moves</button>
           <table class="class-table" id="classTable"></table>
-          <button type="button" class="btn-primary" id="reviewMovesBtn">Review moves</button>
+          <details class="label-key"><summary>What do these mean?</summary><dl id="labelKey"></dl></details>
         </div>
 
         <div class="pane" id="paneMoves" role="tabpanel" aria-labelledby="tabMoves" hidden>
@@ -162,8 +163,17 @@
 
     <div class="panel-foot">
       <div id="startFoot">
-        <button type="button" class="btn-primary btn-big" id="startBtn">Start Review</button>
-        <button type="button" class="btn-secondary btn-play" id="startTvBtn" title="Sit back while Rookie talks you through the whole game">Watch on RookieTV</button>
+        <label class="depth-row">
+          <span>Analysis</span>
+          <select id="depthSelect">
+            <option value="10">Quick (depth 10)</option>
+            <option value="14">Fast (depth 14)</option>
+            <option value="18" selected>Standard (depth 18)</option>
+            <option value="22">Deep (depth 22), slowest</option>
+          </select>
+        </label>
+        <button type="button" class="btn-primary btn-big" id="startBtn">Try a sample game</button>
+        <button type="button" class="btn-secondary btn-play" id="startTvBtn" title="Sit back while Rookie talks you through the whole game">Watch a sample show</button>
         <button type="button" class="btn-secondary btn-play" id="playBtn" title="Make the moves yourself, starting from the FEN above if there is one">Play moves yourself</button>
       </div>
       <div class="nav-row" id="tvFoot" hidden>
