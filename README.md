@@ -43,7 +43,7 @@ Playwright, as CI does.
 
 ## The engine
 
-`js/engine/rookery2.wasm` (1.2 MB) is Rookery2, built from the Rookery engine repository:
+`js/engine/rookery2.wasm` (1.2 MB) is Rookery2 with its net6 network, built from the Rookery engine repository:
 
 ```
 cd web && cargo build --release     # needs: rustup target add wasm32-wasip1
