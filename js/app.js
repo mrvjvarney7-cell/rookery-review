@@ -113,7 +113,8 @@ function bindReviewScreen() {
     else if (g) goTo(parseInt(g.dataset.ply, 10));
   });
   $('reviewMovesBtn').addEventListener('click', () => { setTab('moves'); if (S.ply === 0 && totalPlies(S)) goTo(1); });
-  $('tvBtn').addEventListener('click', startShow);
+  $('tvBtn').addEventListener('click', () => startShow());
+  $('tvDeepBtn').addEventListener('click', () => startShow({ deep: true }));
   onClick('moveList', '.mcell[data-ply]', (c) => goTo(parseInt(c.dataset.ply, 10)));
   onClick('classTable', '.ccount', (b) => { const ply = nextOfClass(b.dataset.cls, b.dataset.color); if (ply) goTo(ply); });
   onClick('variation', '[data-act="back"]', backToGame);

@@ -99,8 +99,8 @@ const VARIANTS = [
     + `<path d="M156 64L196 80L158 84Z" fill="${BEAK}"/><path d="M158 88L188 88L156 95Z" fill="${JAW}"/>`],
   ['beak', 'blunder', `<path d="M158 76L194 62L182 108L158 90Z" fill="#6b1f2a"/>`
     + `<path d="M156 58L194 60L158 78Z" fill="${BEAK}"/><path d="M158 88L182 110L151 98Z" fill="${JAW}"/>`],
-  ['eye', '', '<circle cx="128" cy="64" r="14" fill="#fff"/><circle cx="131" cy="65" r="7.5" fill="#141312"/>'
-    + '<circle cx="134.2" cy="61" r="2.6" fill="#fff"/>'],
+  ['eye', '', '<circle cx="128" cy="64" r="14" fill="#fff"/><g class="rk-pupil"><circle cx="131" cy="65" r="7.5" fill="#141312"/>'
+    + '<circle cx="134.2" cy="61" r="2.6" fill="#fff"/></g>'],
   ['eye', 'brilliant', '<circle cx="128" cy="64" r="14" fill="#fff"/>' + star4(128, 64, 11, '#26c2a3')
     + '<circle cx="133" cy="59" r="2.2" fill="#fff"/>'],
   ['eye', 'great', '<path d="M116 67C120 56 136 56 140 67" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>'],
@@ -195,32 +195,80 @@ export function coachSvg(size = 56) {
     + `</g></svg>`;
 }
 
-/** RookieTV's studio, 16:9: Rookie behind a desk with a microphone, shelf, sign and lamp. */
+/** RookieTV's studio, 16:9. Rookie sits at her desk facing left, towards the game: the page's
+ *  board beside the picture, and the wall screen (#tvScreen) that shows the same position. */
 export function studioSvg() {
-  const book = (x, w, h, c) => `<rect x="${x}" y="${78 - h}" width="${w}" height="${h}" rx="1.5" fill="${c}"/>`;
+  const at = (x, y, svg, more = '') => `<g transform="translate(${x} ${y})${more}">${svg}</g>`;
+  const books = [[0, 8, 27, '#c08cff'], [9, 10, 32, '#4fc98a'], [20, 7, 24, '#f79a5b'], [28, 9, 29, '#5cc4f2'], [38, 6, 26, '#e56b8c']]
+    .map(([x, w, h, c]) => `<rect x="${x}" y="${-h}" width="${w}" height="${h}" rx="1.2" fill="${c}"/><path d="M${x + 1.5} ${5 - h}h${w - 3}M${x + 1.5} -5h${w - 3}" stroke="#fff" stroke-opacity=".45"/>`).join('');
+  const rook = '<path d="M0 0v-5l3-3v-11h-4v-9h4v3h4v-3h4v3h4v-3h4v9h-4v11l3 3v5z" fill="#f4efe2"/>';
+  const cup = '<path d="M2-24h14v8a7 7 0 0 1-5 6.7V-4h5v4H2v-4h5v-5.3a7 7 0 0 1-5-6.7z" fill="#e9b04a"/><path d="M2-22h-4q0 8 5 9M16-22h4q0 8-5 9" stroke="#e9b04a" stroke-width="1.6" fill="none"/>';
+  const bulbs = ['#ffd166', '#ff7ab8', '#7ce0c3', '#8fb8ff'];
+  // the string of lights sags between three hooks: y on each parabola
+  const lights = Array.from({ length: 17 }, (_, i) => {
+    const x = 12 + i * 23.5, t = (x % 200) / 200, y = 3 + 40 * t * (1 - t);
+    return `<circle cx="${x}" cy="${(y + 3.5).toFixed(1)}" r="2.6" fill="${bulbs[i % 4]}" class="tv-bulb" style="animation-delay:${(i % 4) * 0.6}s"/>`;
+  }).join('');
+  const stars = [[8, 10], [20, 30], [34, 8], [46, 24], [15, 44], [58, 40], [40, 42]]
+    .map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 0.8 : 1.3}" fill="#fff" class="tv-star" style="animation-delay:${i * 0.5}s"/>`).join('');
   return `<svg class="tv-set" viewBox="0 0 400 225" aria-hidden="true">`
-    + `<defs><radialGradient id="tvGlow" cx=".5" cy=".45" r=".75"><stop offset="0" stop-color="#5a3f86"/><stop offset="1" stop-color="#1c1430"/></radialGradient></defs>`
+    + `<defs><radialGradient id="tvGlow" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#65478f"/><stop offset="1" stop-color="#231839"/></radialGradient>`
+    + `<linearGradient id="tvNight" x2="0" y2="1"><stop offset="0" stop-color="#0e1636"/><stop offset="1" stop-color="#33467f"/></linearGradient>`
+    + `<pattern id="tvFoam" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0h20L10 10z" fill="#fff" opacity=".05"/><path d="M0 20h20L10 10z" opacity=".16"/></pattern>`
+    + `<clipPath id="tvPane"><rect width="68" height="54"/></clipPath></defs>`
     + `<rect width="400" height="225" fill="url(#tvGlow)"/>`
-    // shelf with books, a rook and a cup
-    + `<rect x="18" y="78" width="108" height="6" rx="2" fill="#8a5a2b"/>`
-    + book(24, 9, 34, '#c08cff') + book(34, 11, 40, '#4fc98a') + book(46, 8, 30, '#f79a5b') + book(55, 10, 37, '#5cc4f2')
-    + `<path d="M78 78v-6l4-4v-14h-5V44h5v4h5v-4h5v4h5v-4h5v10h-5v14l4 4v6z" fill="#f4efe2"/>`
-    + `<path d="M108 52h14v8a7 7 0 0 1-5 6.7V73h5v5h-14v-5h5v-6.3a7 7 0 0 1-5-6.7z" fill="#e9b04a"/>`
+    // soundproof foam behind Rookie
+    + `<rect x="136" y="24" width="120" height="140" rx="3" fill="#3b2a5c"/><rect x="136" y="24" width="120" height="140" rx="3" fill="url(#tvFoam)"/>`
+    // the wall screen's frame; the board itself is #tvScreen, laid over it
+    + `<rect x="13" y="17" width="106" height="106" rx="5" fill="#0d0a16" stroke="#4d3d70" stroke-width="2"/>`
+    + `<path d="M58 123h16v5H58z" fill="#0d0a16"/><circle cx="114" cy="118.5" r="1.2" fill="#4fc98a"/>`
+    // shelf under it
+    + `<rect x="10" y="170" width="112" height="5" rx="2" fill="#8a5a2b"/><path d="M20 175v7M112 175v7" stroke="#5f3c1b" stroke-width="3"/>`
+    + at(15, 170, books) + at(66, 170, rook) + at(94, 170, cup)
     // neon sign
-    + `<g class="tv-sign"><rect x="268" y="24" width="116" height="42" rx="9" fill="#160f26" stroke="#ff7ab8" stroke-width="2.5"/>`
-    + `<text x="326" y="52" text-anchor="middle" font-size="22" font-weight="800" fill="#ffd6ea" textLength="98" lengthAdjust="spacingAndGlyphs">RookieTV</text></g>`
-    // chess board on the wall
-    + `<g transform="translate(306 84)"><rect x="-3" y="-3" width="46" height="46" rx="2" fill="#3a2a52"/>`
-    + Array.from({ length: 16 }, (_, i) => `<rect x="${(i % 4) * 10}" y="${(i >> 2) * 10}" width="10" height="10" fill="${(i + (i >> 2)) % 2 ? '#8c7096' : '#efe6d8'}"/>`).join('') + `</g>`
-    + `</svg><div class="tv-rookie" id="tvRookie"><svg viewBox="0 0 210 215" aria-hidden="true">${rookieBird('TV', true)}`
-    + `</svg></div>`
+    + `<g class="tv-sign"><rect x="270" y="20" width="118" height="36" rx="9" fill="#160f26" stroke="#ff7ab8" stroke-width="2.5"/>`
+    + `<text x="329" y="45.5" text-anchor="middle" font-size="21" font-weight="800" fill="#ffd6ea" textLength="98" lengthAdjust="spacingAndGlyphs">RookieTV</text></g>`
+    // window: night sky, moon, a branch with a sleeping neighbour
+    + at(316, 68, `<rect x="-4" y="-4" width="76" height="62" rx="3" fill="#a56b35"/><g clip-path="url(#tvPane)"><rect width="68" height="54" fill="url(#tvNight)"/>${stars}`
+      + `<path d="M54 8a9 9 0 1 0 6 15a10 10 0 0 1-6-15z" fill="#fff3c4"/><path d="M-2 50q30-8 46-3" stroke="#1b1426" stroke-width="3.5" fill="none"/>`
+      + `<path d="M18 45c0-8 11-9 13-2l5 4-7-.5q-6 3-11-1.5z" fill="#1b1426"/></g><path d="M34 0v54M0 27h68" stroke="#a56b35" stroke-width="2.5"/><rect x="-6" y="57" width="80" height="4" rx="1.5" fill="#c08345"/>`)
+    // poster
+    + at(270, 66, '<rect width="34" height="44" rx="1.5" fill="#f4e7c8"/><rect x="2.5" y="2.5" width="29" height="39" fill="none" stroke="#c0504f"/>'
+      + '<text x="17" y="16" text-anchor="middle" font-size="9" font-weight="800" fill="#c0504f">CAW</text><path d="M10 36v-3l2-2v-6h-2v-5h3v2h2.5v-2h3v2H21v-2h3v5h-2v6l2 2v3z" fill="#2b2440"/>', ' rotate(-3)')
+    + `<path d="M0 3Q100 23 200 3T400 3" stroke="#120d1f" fill="none"/>${lights}`
+    + `</svg><svg class="tv-screen" id="tvScreen" viewBox="0 0 80 80" aria-hidden="true"></svg>`
+    + `<div class="tv-rookie" id="tvRookie"><svg viewBox="0 0 210 215" aria-hidden="true"><g transform="translate(210) scale(-1 1)">${rookieBird('TV', true)}</g></svg></div>`
     + `<svg class="tv-desk" viewBox="0 0 400 225" aria-hidden="true">`
     + `<rect y="184" width="400" height="41" fill="#6b4220"/><rect y="184" width="400" height="5" fill="#a56b35"/>`
-    + `<path d="M288 184h34M305 184v-20l-28-26" stroke="#0f0b18" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
-    + `<rect x="256" y="118" width="20" height="34" rx="10" transform="rotate(-42 266 135)" fill="#3a3646" stroke="#0f0b18" stroke-width="2"/>`
-    + `<path d="M58 184v-17h24v17M82 171h6a4 4 0 0 1 0 9h-6" fill="#e3a63b" stroke="#7a5216" stroke-width="2.5"/>`
-    + `<path d="M64 160q3-4 0-8M74 160q3-4 0-8" class="tv-steam" stroke="#fff" stroke-width="2" fill="none" opacity=".5" stroke-linecap="round"/>`
+    + `<path d="M0 199h400M0 212h400M90 189v10M250 199v13M170 212v13M330 189v10" stroke="#57341a" stroke-width="1.5"/>`
+    // microphone on its arm
+    + `<path d="M74 184h32M90 184v-22l34-16" stroke="#0f0b18" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<rect x="119" y="126" width="19" height="32" rx="9.5" transform="rotate(42 128 142)" fill="#3a3646" stroke="#0f0b18" stroke-width="2"/><path d="M121 137l14 13M125 132l14 13" stroke="#6d6880" stroke-width="1.5"/>`
+    // keyboard, worm coffee, chess clock
+    + `<path d="M146 192h70l5 10h-80z" fill="#cfcbd6"/><path d="M149 195h64M147 198.5h68" stroke="#77728a" stroke-width="2" stroke-dasharray="3.5 1.5"/>`
+    + at(236, 200, '<path d="M0 0v-17h22V0zM22-13h5a4 4 0 0 1 0 9h-5" fill="#e3a63b" stroke="#7a5216" stroke-width="2.2"/><path d="M6-10q5-5 10 0" stroke="#7a5216" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
+      + '<path d="M6-22q3-4 0-8M15-22q3-4 0-8" class="tv-steam" stroke="#fff" stroke-width="2" fill="none" opacity=".5" stroke-linecap="round"/>')
+    + at(24, 197, '<path d="M0 0l3-18h38l3 18z" fill="#7a4a24" stroke="#4a2c14" stroke-width="1.5"/><path d="M9-18v-3h8v3M27-18v-2h8v2" fill="#e9b04a"/><circle cx="13" cy="-8.5" r="6.5" fill="#fff"/><circle cx="31" cy="-8.5" r="6.5" fill="#fff"/><path d="M13-8.5v-4.5M13-8.5l3 1.5M31-8.5l-3-3M31-8.5v-4.5" stroke="#262421" stroke-width="1.3" stroke-linecap="round"/>')
+    // the nest of shiny things, and a plant
+    + at(286, 196, '<path d="M8-9l5-9 5 9zM22-10a6 6 0 1 1 11 0z" fill="#8fe3ff"/><circle cx="27" cy="-13" r="3" fill="#e9b04a"/><path d="M35-9l4-7 6 6z" fill="#ff9ec7"/><circle cx="17" cy="-9" r="4.5" fill="#ffd166"/>'
+      + '<path d="M0-10q26 8 52 0q-2 15-26 15T0-10z" fill="#8b6237"/><path d="M-3-9l24 8M8 1l30-9M20 3l34-13M2-4l20 7M30 3l18-9" stroke="#5f3f20" stroke-width="1.6" stroke-linecap="round"/><path class="tv-glint" d="M17-18l1.2 3.2 3.2 1.2-3.2 1.2L17-9.2l-1.2-3.2-3.2-1.2 3.2-1.2z" fill="#fff"/>')
+    + at(356, 200, '<path d="M14-16C2-22 2-38 6-42c6 6 9 14 9 26C12-30 20-48 28-50c1 12-4 26-11 34 6-10 14-13 21-12-2 8-10 12-20 13z" fill="#4fae7b"/><path d="M14-16C10-24 8-32 6-42M17-17c4-10 8-22 11-33" stroke="#2f7d55" fill="none"/><path d="M4-17h24l-3 17H7z" fill="#d9714e"/><path d="M2-19h28v5H2z" fill="#e98862"/>')
     + `</svg><span class="tv-rec" aria-hidden="true"><i></i>REC</span>`;
+}
+
+/** The studio screen's drawing of a position, White at the bottom; `lit` squares are tinted. */
+export function studioBoard(fen, lit, url) {
+  let out = '';
+  fen.split(' ')[0].split('/').forEach((row, r) => {
+    let c = 0;
+    for (const ch of row.replace(/\d/g, (d) => '.'.repeat(Number(d)))) {
+      const on = lit.includes(`${'abcdefgh'[c]}${8 - r}`);
+      out += `<rect x="${c * 10}" y="${r * 10}" width="10" height="10" fill="${on ? '#e8c65a' : (r + c) % 2 ? '#8c7096' : '#efe6d8'}"/>`;
+      if (ch !== '.') out += `<image x="${c * 10}" y="${r * 10}" width="10" height="10" href="${url((ch < 'a' ? 'w' : 'b') + ch.toUpperCase())}"/>`;
+      c++;
+    }
+  });
+  return out;
 }
 
 export function svgUrl(svg) {

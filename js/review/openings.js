@@ -2,6 +2,7 @@
 //
 //   bookName(sans)  name of exactly this sequence (or of the position it reaches), else null
 //   isBook(sans)    true while the sequence (or the position it reaches) is in theory
+//   bookBranches(sans)  where the book goes from here (for RookieTV's deep dive)
 //   bookCheck()     {size, invalid} - number of distinct lines and lines that fail to replay
 //   bookReady       promise that settles once data/openings.txt has loaded (or failed to)
 //
@@ -104,4 +105,18 @@ export function isBook(sans) {
   if (ix.seqPrefixes.has(sans.join(' '))) return true;
   const key = keyAfter(sans);
   return !!key && ix.keyBook.has(key);
+}
+
+/** The book's continuations after `sans`, one per next move, best covered first: {sans: the
+ *  moves up to the nearest name, name, size: book lines that go this way}. */
+export function bookBranches(sans) {
+  const n = sans.length, byMove = new Map(), here = bookName(sans);
+  for (const { moves, name } of BOOK_LINES) {
+    if (moves.length <= n || sans.some((s, i) => moves[i] !== s)) continue;
+    const next = byMove.get(moves[n]) ?? { sans: null, name: null, size: 0 };
+    next.size++;
+    if (name !== here && (!next.sans || moves.length - n < next.sans.length)) { next.sans = moves.slice(n); next.name = name; }
+    byMove.set(moves[n], next);
+  }
+  return [...byMove.values()].filter((b) => b.name).sort((a, b) => b.size - a.size);
 }

@@ -1,16 +1,19 @@
 // tv.js - RookieTV: Rookie presents the whole game like a video. The script comes from
 // rookie/show.js; this plays it: moves on the board, captions, Rookie's voice, the controls.
 //
-// S.show = {beats, chapters, title, i: the beat being played, ctrl: AbortController while
-//           playing (null = paused), speed, arrows, score: of a line that wasn't played}
+// S.show = {beats, chapters, title, deep, i: the beat being played, ctrl: AbortController while
+//           playing (null = paused), arrows, score: of a line that wasn't played}
 // While S.show is set the board belongs to the show: nav.js, live.js, lineReview.js and
 // boardPanel.js look at it.
 
 import { Board } from '../chess/chess.js';
-import { buildShow, canShow } from '../rookie/show.js';
+import { buildShow, canShow, MOVE } from '../rookie/show.js';
+import { Phrasebook } from '../rookie/phrases.js';
 import { reactRookie } from '../look/reactions.js';
-import { studioSvg, uiIcon } from '../look/icons.js';
-import { canSpeak, isVoiceOn, setVoiceOn, speak, onVoices } from '../look/voice.js';
+import { studioSvg, studioBoard, uiIcon } from '../look/icons.js';
+import { pieceUrl } from '../look/pieces.js';
+import { getSetting } from '../look/settings.js';
+import { canSpeak, isVoiceOn, setVoiceOn, speak, onVoices, voiceList, currentVoice, setVoice } from '../look/voice.js';
 import { S, stage } from './state.js';
 import { fenAtPly, isExploring, playerInfo } from './position.js';
 import { render, setTab } from './nav.js';
@@ -23,6 +26,7 @@ import { $, esc, toast } from './dom.js';
 const ARROW = { good: { color: '#4fc98a', opacity: 0.85 } };
 const SPEEDS = [1, 1.25, 1.5, 2];
 let speed = 1;
+const phrases = new Phrasebook();     // kept, so the next show starts with other lines
 
 export const tvRookieEl = () => $('tvRookie');
 
@@ -36,58 +40,69 @@ function sleep(ms, signal) {
   });
 }
 
-const readingTime = (text) => 700 + text.length * 58;
+const readingTime = (text) => 450 + text.length * 58;
+const MOVE_TIME = 1000;     // the least time a move stands on the board before the next
 
-async function say(sentences, signal) {
-  for (const text of sentences) {
-    $('tvCaption').textContent = text;
+/** A sentence cut at its moves: [{text, cue}], where the board makes a move as Rookie gets to
+ *  `cue` in the part's text (null: no move). Words before the first move belong to its part. */
+function partsOf(sentence) {
+  const [lead, ...moves] = sentence.split(MOVE);
+  if (!moves.length) return [{ text: lead, cue: null }];
+  return moves.map((text, i) => (i ? { text, cue: 0 } : { text: lead + text, cue: lead.length }));
+}
+
+/** Say one sentence, calling `step` as each of its moves is named. */
+async function saySentence(sentence, step, signal) {
+  const parts = partsOf(sentence);
+  $('tvCaption').innerHTML = `<span>${parts.map((p) => `<span class="tv-part">${esc(p.text)}</span>`).join('')}</span>`;
+  const spans = $('tvCaption').querySelectorAll('.tv-part');
+  for (const [i, { text, cue }] of parts.entries()) {
+    if (parts.length > 1) spans.forEach((el, k) => el.classList.toggle('now', k === i));
     tvRookieEl().classList.add('talking');
-    const start = performance.now();
-    if (isVoiceOn() && canSpeak()) await speak(text, { rate: 1.05 * speed, signal });
+    const start = performance.now(), voiced = isVoiceOn() && canSpeak();
+    let made = cue === null ? Infinity : 0;
+    const move = () => { if (!made && !signal.aborted) { made = performance.now(); step(); } };
+    if (voiced) await speak(text, { rate: speed, signal, cue: made ? null : { index: cue, fn: move } });
+    else if (cue) await sleep(cue * 58, signal);
+    if (signal.aborted) throw signal.reason;
+    move();
     // Without a voice, or with one that failed, leave time to read the caption.
     const left = readingTime(text) - (performance.now() - start) * speed;
     if (left > readingTime(text) / 2) await sleep(left, signal);
-    if (signal.aborted) throw signal.reason;
-    tvRookieEl().classList.remove('talking');
-    await sleep(220, signal);
+    const stood = (performance.now() - made) * speed;
+    if (cue !== null && stood < MOVE_TIME) await sleep(MOVE_TIME - stood, signal);
+    if (i === parts.length - 1) tvRookieEl().classList.remove('talking');
   }
+  await sleep(260, signal);
 }
 
 /** Show game position `ply`, off any side line. */
 function showPly(ply, animate = true) {
-  if (S.ply === ply && !isExploring(S)) { render(); return; }
-  S.explore = null;
-  S.ply = ply;
-  render({ animate });
+  if (S.ply !== ply || isExploring(S)) {
+    S.explore = null;
+    S.ply = ply;
+    render({ animate });
+  } else render();
+  watchBoard();
 }
 
-async function playMoves({ at, plies, text }, signal) {
-  const total = text.reduce((ms, t) => ms + readingTime(t), 0);
-  const gap = Math.max(650, Math.min(1500, (total * 0.7) / plies));
-  for (let k = 1; k <= plies; k++) {
-    await sleep(k === 1 ? 350 : gap, signal);
-    showPly(at + k);
-  }
-}
-
-/** Try moves that weren't played, one by one, as a side line of the game. */
-async function playLine({ at, line }, signal) {
-  const b = new Board(fenAtPly(S.game, at));
-  const moves = [];
+/** One function per move of the beat, making it on the board. */
+function movesOf({ at, plies, line }) {
+  if (!line) return Array.from({ length: plies }, (_, k) => () => showPly(at + k + 1));
+  // Moves that weren't played are shown as a side line of the game.
+  const b = new Board(fenAtPly(S.game, at)), moves = [];
   for (const san of line.sans) {
     const m = b.move(san);
     if (!m) break;
     moves.push({ fen: b.fen(), san: m.san, uci: m.uci, from: m.from, to: m.to });
   }
-  S.show.score = line.score;
-  await sleep(1300, signal);
-  S.show.arrows = [];
-  S.explore = { branch: at, line: moves, idx: 0 };
-  for (let k = 1; k <= moves.length; k++) {
-    S.explore.idx = k;
+  return moves.map((_, k) => () => {
+    S.show.arrows = [];
+    S.show.score = line.score;
+    S.explore = { branch: at, line: moves, idx: k + 1 };
     render({ animate: true });
-    await sleep(1150, signal);
-  }
+    watchBoard();
+  });
 }
 
 async function playBeat(beat, signal) {
@@ -95,14 +110,27 @@ async function playBeat(beat, signal) {
   S.show.arrows = beat.arrows.map(({ from, to, kind }) => ({ from, to, ...ARROW[kind] }));
   showPly(beat.at);
   stage.board.setMarks(beat.marks);
+  // Rookie turns her eye to the viewer when she isn't talking about the board.
+  tvRookieEl().classList.toggle('to-you', !!beat.mood && !beat.plies);
   if (beat.mood) reactRookie(beat.mood, tvRookieEl());
-  await Promise.all([say(beat.text, signal),
-    beat.plies ? playMoves(beat, signal) : beat.line ? playLine(beat, signal) : null]);
+  const moves = movesOf(beat);
+  const step = () => moves.shift()?.();
+  for (const sentence of beat.text) await saySentence(sentence, step, signal);
+  while (moves.length) { step(); await sleep(MOVE_TIME, signal); }
   if (beat.wait) {
     $('tvStage').classList.add('thinking');
     try { await sleep(beat.wait, signal); } finally { $('tvStage').classList.remove('thinking'); }
   }
-  await sleep(beat.line ? 700 : 250, signal);
+  if (beat.line) await sleep(700, signal);
+}
+
+/** The studio's screen shows the position on the board, and Rookie's eye follows the move. */
+function watchBoard() {
+  const last = isExploring(S) ? S.explore.line[S.explore.idx - 1] : S.game.moves[S.ply - 1];
+  const fen = isExploring(S) ? last.fen : fenAtPly(S.game, S.ply);
+  $('tvScreen').innerHTML = studioBoard(fen, last ? [last.from, last.to] : [], (code) => pieceUrl(code, getSetting('set')));
+  const rank = last ? Number(last.to[1]) : 4.5;
+  tvRookieEl().style.setProperty('--gaze', `${(4.5 - rank) * 0.9}px`);
 }
 
 async function play() {
@@ -153,7 +181,7 @@ function seek(i) {
   show.score = null;
   showPly(beat.at, false);
   stage.board.setMarks(null);
-  $('tvCaption').textContent = beat.text[0] ?? '';
+  $('tvCaption').textContent = (beat.text[0] ?? '').replaceAll(MOVE, '');
   renderProgress();
   renderControls();
 }
@@ -198,18 +226,33 @@ function renderControls() {
   $('tvVoice').title = can ? `Rookie's voice ${on ? 'on' : 'off'}` : 'This browser has no built-in English voice, so Rookie uses captions';
 }
 
-export function startShow() {
+/** The list of voices; online ones are kept apart, with a note on what choosing one means. */
+function renderVoices() {
+  const all = voiceList(), now = currentVoice();
+  const group = (label, list) => (list.length ? `<optgroup label="${label}">${list.map((v) =>
+    `<option value="${esc(v.id)}"${v.id === now?.id ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</optgroup>` : '');
+  $('tvSpeaker').innerHTML = group('On this device', all.filter((v) => !v.online)) + group('Online, more natural', all.filter((v) => v.online))
+    || '<option>Captions only</option>';
+  $('tvSpeaker').disabled = !all.length;
+  if (all.length && !now) $('tvSpeaker').selectedIndex = -1;
+  $('tvSpeakerNote').hidden = !now?.online;
+}
+
+/** Start the show over the finished review; `deep` for the deep dive. */
+export function startShow({ deep = false } = {}) {
   if (S.running || !canShow(S.review)) { toast('RookieTV needs a finished game with every move checked.', 'info'); return; }
   const name = (c) => playerInfo(shownHeaders(), c).name;
   stopShow();
   clearRetry();
   stopLive();
   S.hoverArrow = null;
-  S.show = { ...buildShow(S.review, S.game, { w: name('w'), b: name('b') }), i: 0, ctrl: null, arrows: [], score: null };
+  S.show = { ...buildShow(S.review, S.game, { w: name('w'), b: name('b') }, { deep, book: phrases }), deep, i: 0, ctrl: null, arrows: [], score: null };
   const { board } = stage;
   if (board.drawing) board.setDrawing(false);
   if (!$('tvStage').firstElementChild) $('tvStage').innerHTML = `${studioSvg()}<div class="tv-think" aria-hidden="true"><i></i><i></i><i></i></div>`;
-  $('tvTitle').textContent = S.show.title;
+  $('tvTitle').textContent = `${deep ? 'DEEP DIVE: ' : ''}${S.show.title}`;
+  for (const b of $('tvLength').children) b.setAttribute('aria-pressed', String((b.dataset.deep === '1') === deep));
+  renderVoices();
   $('tvBar').setAttribute('aria-valuemax', String(S.show.beats.length));
   $('tvChapters').innerHTML = S.show.chapters.map((c, k) =>
     `<li><button type="button" data-beat="${c.beat}"><span>${k + 1}</span>${esc(c.title)}</button></li>`).join('');
@@ -256,5 +299,18 @@ export function bindTv() {
     const b = e.target.closest('[data-beat]');
     if (b) seek(parseInt(b.dataset.beat, 10));
   });
-  onVoices(renderControls);
+  $('tvSpeaker').addEventListener('change', (e) => {
+    const playing = !!S.show?.ctrl;
+    pauseShow();
+    setVoice(e.target.value);
+    setVoiceOn(true);
+    renderVoices();
+    renderControls();
+    if (playing) play();
+  });
+  $('tvLength').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-deep]');
+    if (b && S.show && (b.dataset.deep === '1') !== S.show.deep) startShow({ deep: b.dataset.deep === '1' });
+  });
+  onVoices(() => { if (S.show) { renderVoices(); renderControls(); } });
 }

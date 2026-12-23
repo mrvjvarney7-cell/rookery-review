@@ -3,15 +3,17 @@
 Chess game review in the browser with Rookery2 (WebAssembly). Paste a PGN or load
 recent games by Chess.com / Lichess username, and every move is classified (Stunner,
 Sharp, Top move, Strong, Solid, Sly, Theory, Inaccuracy, Mistake, Missed chance, Blunder), with accuracy,
-an estimated game rating, an eval graph and live engine lines. Rookie the rook coaches: it
-writes notes on each game, lets you retry your mistakes, and its Explain tab gives
+an estimated game rating, an eval graph and live engine lines. Rookie the rook coaches: she
+writes notes on each game, lets you retry your mistakes, and her Explain tab gives
 plain-English reasons for the evaluation.
 
 "Play moves yourself" starts an empty game instead: make both sides' moves on the board and
 each one is classified as you go.
 
 "Watch on RookieTV" turns the review into a show: Rookie talks through the whole game while
-the board plays along, with captions and the browser's own on-device voice.
+the board plays along, each move made as she says it, with captions and the browser's own
+speech (on-device voices unless you pick an online one). "Deep dive" is the long version: the
+opening and its sidelines, both sides' plans and more what-ifs.
 
 It is a static site: no server, no build step.
 
@@ -34,7 +36,7 @@ Playwright, as CI does.
 | `js/chess/` | Rules and notation: `fen.js`, `chess.js` (`Board`: moves, SAN, perft), `pgn.js`, `words.js` (English for moves), `games.js` (Chess.com / Lichess) |
 | `js/engine/` | `engine.js` (`Engine`, `runReview`), `worker.js` + `rookery2.wasm` (the engine in its Web Worker), `engines.js` (the page's workers), `score.js` (win%, score text) |
 | `js/review/` | `analysis.js` (classification, accuracy), `liveReview.js` (a game still being played), `secondLook.js` (a deeper search of sacrifices marked as errors), `traps.js` (does the tempting capture backfire?), `classes.js`, `comments.js`, `exchange.js`, `openings.js` + `data/openings.txt` |
-| `js/rookie/` | `rookie.js` (notes, retry rules), `show.js` (the RookieTV script), `explain.js` + `mainline.js` (Explain tab) |
+| `js/rookie/` | `rookie.js` (notes, retry rules), `show.js` (the RookieTV script), `phrases.js` (Rookie's lines), `openingTalk.js` (openings and sidelines for the deep dive), `explain.js` + `mainline.js` (Explain tab) |
 | `js/look/` | `board.js`, `graph.js`, `icons.js`, `pieces.js`, `themes.js`, `settings.js`, `sounds.js`, `voice.js`, `reactions.js` |
 | `js/ui/` | `state.js`, `position.js`, `nav.js`, `reviewRun.js`, `playMode.js`, `lineReview.js` (labels side-line moves), `tv.js` (RookieTV) and one module per panel (`boardPanel`, `coach`, `retry`, `moveList`, `live`, `mateSound`, `explainView`, `summaryView`, `gamesView`) |
 

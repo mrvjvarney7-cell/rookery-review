@@ -1,13 +1,16 @@
 // show.js - writes the script of RookieTV: Rookie talking a reviewed game through from start to
 // finish. Pure functions over a finished review (analysis.js) and game (pgn.js); no DOM. The
-// player is ui/tv.js.
+// player is ui/tv.js, Rookie's lines are in phrases.js.
 //
-//   buildShow(review, game, {w, b}) -> {title, beats, chapters: [{title, beat}]}
+//   buildShow(review, game, {w, b}, {deep, book}) -> {title, beats, chapters: [{title, beat}]}
+//     deep  the long version: a tour of the opening and its sidelines, more plans and what-ifs
+//     book  a Phrasebook; pass the same one again to hear different lines
 //
 // A beat is one thing Rookie says while something happens on the board:
 //   at      game ply on the board when it starts
 //   plies   game moves played while Rookie talks (0 = none)
-//   text    sentences, spoken and shown one after another
+//   text    sentences, spoken and shown one after another. The words of each move played in
+//           the beat (or of its `line`) start with MOVE, so the board can keep time with them
 //   line    {sans, score}: moves tried from `at` that were not played in the game, or absent
 //   arrows, marks   shown on the board during the beat
 //   mood    a reaction class for Rookie, or absent (played moves react by themselves)
@@ -18,13 +21,22 @@ import { RETRY_CLASSES } from '../review/classes.js';
 import { pliesToMate, povWin } from '../engine/score.js';
 import { SIDE, other, joinList } from '../chess/words.js';
 import { moveLoss, rookieNotes } from './rookie.js';
+import { explainPosition } from './explain.js';
+import { Phrasebook } from './phrases.js';
+import { openingIdea, sidelines } from './openingTalk.js';
+
+export const MOVE = '◆';    // in a beat's text: the next move is made as these words are said
 
 const GROUP = 6;            // most quiet moves in one breath
-const MAX_WHATIFS = 5;      // errors that get "what should have been played"
-const MAX_PUZZLES = 2;      // moments where the viewer is asked to find the move
 const THINK = 4000;
+// Per show: errors that get "what should have been played", moments where the viewer is asked
+// to find the move, and stops to talk about both sides' plans (a game has room for one per
+// PLANS_EVERY plies).
+const STANDARD = { whatIfs: 5, puzzles: 2, plans: 2 };
+const DEEP = { whatIfs: 10, puzzles: 4, plans: 5 };
+const PLANS_EVERY = 14;
 
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const cap = (s) => s.replace(/^(◆?)(.)/u, (_, mark, c) => mark + c.toUpperCase());
 
 /** A move as it is said aloud: "knight takes f7, check". */
 export function spoken(san) {
@@ -38,15 +50,27 @@ export function spoken(san) {
   return `${what}${takes ? 'takes ' : ''}${to}${promo ? `, promoting to a ${PIECE_NAME[promo]}` : ''}${check}`;
 }
 
+/** The same without the check, for the middle of a sentence. */
+const brief = (san) => spoken(san).replace(/, check(mate)?$/, '');
+
+/** As spoken(), for a move the board makes as it is said. */
+const made = (san) => MOVE + spoken(san);
+
 /** "Anna plays knight f3", "Anna takes f7 with the knight, check", "Anna castles kingside". */
 function does(who, san) {
-  if (/^[O0]-/.test(san)) return `${who} ${spoken(san)}`;
+  if (/^[O0]-/.test(san)) return `${who} ${made(san)}`;
   const [, piece, to, rest] = /^(\w+) takes (\w\d)(.*)$/.exec(spoken(san)) || [];
-  return piece ? `${who} takes ${to} with the ${piece}${rest}` : `${who} plays ${spoken(san)}`;
+  return piece ? `${who} ${MOVE}takes ${to} with the ${piece}${rest}` : `${who} plays ${made(san)}`;
 }
 
 /** The same for moves in a list: "castling kingside", "knight f3". */
-const inList = (san) => spoken(san).replace('castles', 'castling');
+const inList = (san) => made(san).replace('castles', 'castling');
+
+/** An opening's name in a sentence: "the Ruy Lopez, Exchange Variation". */
+function theOpening(name) {
+  const said = name.replace(/: /g, ', ');
+  return /^\S+['’]s /.test(said) && !/^(King|Queen|Bishop)'s /.test(said) ? said : `the ${said}`;
+}
 
 /** Player names short enough to say often: "Morphy" for "Paul Morphy" or "Morphy, Paul". */
 export function sayNames(names) {
@@ -62,16 +86,6 @@ export function sayNames(names) {
   return out.w.toLowerCase() === out.b.toLowerCase() ? { ...SIDE } : out;
 }
 
-/** Takes turns through each list of phrasings, starting at a place that depends on the game. */
-function phrasebook(seed) {
-  const at = new Map();
-  return (key, list) => {
-    const i = at.get(key) ?? seed;
-    at.set(key, i + 1);
-    return list[i % list.length];
-  };
-}
-
 /** How things stand with White's win% `w`: {side, level 0 (equal) | 1 (better) | 2 (winning)}. */
 function standing(w) {
   const side = w >= 50 ? 'w' : 'b', p = povWin(w, side);
@@ -79,22 +93,44 @@ function standing(w) {
 }
 
 const queensOn = (fen) => /q/.test(fen.split(' ')[0]) && /Q/.test(fen.split(' ')[0]);
+const QUIET = new Set(['best', 'excellent', 'good', 'forced', 'book']);
+/** A trade or a forcing sequence is going on around this move. */
+const isBusy = (m) => /[x+#=]/.test(m.san);
+const isQuiet = (m) => QUIET.has(m.classification) && !m.san.endsWith('#');
+
+/** SAN moves from `fen` as UCI, as far as they are legal. */
+function toUci(fen, sans) {
+  const b = new Board(fen), out = [];
+  for (const san of sans) {
+    const m = b.move(san);
+    if (!m) break;
+    out.push(m.uci);
+  }
+  return out;
+}
 
 class Script {
-  constructor(review, game, names) {
-    Object.assign(this, { review, game, fullNames: names, names: sayNames(names) });
+  constructor(review, game, names, { deep = false, book = new Phrasebook() } = {}) {
+    Object.assign(this, { review, game, deep, book, fullNames: names, names: sayNames(names) });
     this.N = game.moves.length;
-    this.pick = phrasebook(game.moves.reduce((s, m) => s + m.uci.charCodeAt(0) + m.uci.charCodeAt(3), this.N));
     this.beats = [];
     this.chapters = [];
     this.said = { side: null, level: 0 };     // the standing Rookie last told the viewer
     this.asked = false;                       // "does Black see it?" is waiting for its answer
+    this.most = deep ? DEEP : STANDARD;
     const byLoss = review.moves.filter((m) => RETRY_CLASSES.has(m.classification) && m.classification !== 'inaccuracy' && m.bestPvSan.length)
       .sort((a, b) => moveLoss(b) - moveLoss(a));
-    this.whatIfs = new Set(byLoss.slice(0, MAX_WHATIFS).map((m) => m.ply));
+    this.whatIfs = new Set(byLoss.slice(0, this.most.whatIfs).map((m) => m.ply));
     const finds = (cls) => review.moves.filter((m) => m.classification === cls).map((m) => m.ply);
-    this.puzzles = new Set([...finds('brilliant'), ...finds('great')].slice(0, MAX_PUZZLES));
+    this.puzzles = new Set([...finds('brilliant'), ...finds('great')].slice(0, this.most.puzzles));
   }
+
+  /** One of Rookie's lines about player `c` (or nobody in particular). */
+  pick(key, c = null, vars = {}) {
+    return this.book.pick(key, { ...(c && { X: this.who(c), Y: this.who(other(c)) }), ...vars });
+  }
+
+  chance(p) { return this.book.random() < p; }
 
   beat(at, text, extra = {}) {
     const said = text.map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -110,6 +146,9 @@ class Script {
 
   who(c) { return this.names[c]; }
 
+  /** Text about White and Black (explain.js, comments.js), with the players' names. */
+  named(text) { return text.replace(/\b(White|Black)\b/g, (s) => this.who(s === 'White' ? 'w' : 'b')); }
+
   // ---------------------------------------------------------------- opening and closing words
   intro() {
     const { headers } = this.game, n = this.fullNames;
@@ -120,8 +159,7 @@ class Script {
     const event = known(headers.Event);
     this.chapter('Intro');
     this.beat(0, [
-      this.pick('hello', ['Caw caw, chess birds! Rookie here, live from my nest.', 'Hello hello, my little fledglings! It is Rookie, back on the perch.',
-        'Welcome to RookieTV, the only chess channel run by an actual rook!']),
+      this.pick('hello'),
       `Today it's ${sides}${year ? `, from ${year}` : ''}.`,
       event && !/casual|rated|live chess|game/i.test(event) ? `The event: ${event}.` : '',
       this.teaser(),
@@ -130,11 +168,9 @@ class Script {
 
   teaser() {
     const c = (cls) => this.review.moves.filter((m) => m.classification === cls).length;
-    const stunners = c('brilliant'), blunders = c('blunder');
-    if (stunners) return `Stick around, because there ${stunners === 1 ? 'is a move' : `are ${stunners} moves`} in this game that made me drop my breakfast worm.`;
-    if (blunders >= 2) return `There are ${blunders} blunders in this one, so hold on to your feathers.`;
-    if (blunders) return 'One move is going to decide this game, and it is not a good one.';
-    return this.pick('tease', ['No big blunders here, just two sides having a proper fight.', 'This one is tidy. Suspiciously tidy. Let me show you.']);
+    const n = c('blunder');
+    return c('brilliant') ? this.pick('teaseStunner') : n >= 2 ? this.pick('teaseBlunders', null, { n })
+      : this.pick(n ? 'teaseBlunder' : 'teaseClean');
   }
 
   outro() {
@@ -159,19 +195,16 @@ class Script {
     this.chapter('Rookie\'s verdict');
     this.beat(N, [
       result,
-      N > 1 ? `Accuracy time. ${this.who('w')}: ${acc(w)} percent. ${this.who('b')}: ${acc(b)} percent.` : '',
+      N > 1 ? `${this.pick('accuracy')} ${this.who('w')}: ${acc(w)} percent. ${this.who('b')}: ${acc(b)} percent.` : '',
     ], { mood: win ? 'brilliant' : 'great' });
     if (shine) {
       const m = review.moves[shine.ply - 1];
-      this.beat(shine.ply, [`My move of the game? ${cap(spoken(m.san))}, by ${this.who(m.color)}. That one goes on the nest wall.`],
+      this.beat(shine.ply, [`${this.pick('favourite')} ${cap(brief(m.san))}, by ${this.who(m.color)}.`, this.pick('wall')],
         { arrows: [this.arrow(m.uci, 'good')], mood: 'great' });
     }
     this.beat(N, [
-      tips[0] ? `What can we learn? ${tips.slice(0, 2).join(' ')}` : '',
-      this.pick('bye', ['If you enjoyed that, smash the like button. There isn\'t one, so just caw at your screen.',
-        'Thanks for watching! Subscribe by leaving a shiny object on your windowsill.',
-        'That\'s all from me. I have a worm in the oven.']),
-      'This was Rookie. See you in the next one!',
+      tips[0] ? this.pick('learn') : '', ...tips.slice(0, this.deep ? 3 : 2),
+      this.pick('bye'), this.pick('signoff'),
     ], { mood: 'brilliant' });
   }
 
@@ -183,28 +216,23 @@ class Script {
     const now = standing(this.review.graph[ply]), was = this.said;
     if (now.side === was.side && now.level === was.level) return '';
     this.said = now;
-    if (!now.side) return this.pick('level', ['And we are level again.', 'So it\'s all square. Anybody\'s game.', 'Everything is balanced once more.']);
-    const X = this.who(now.side);
-    if (now.level === 2) return this.pick('winning', [`${X} is completely winning now.`, `At this point ${X} is just winning.`, `This should be over. ${X} is winning.`]);
-    if (was.level === 2 && was.side === now.side) return `${X} is still better, but it's not over any more.`;
-    return this.pick('better', [`${X} is starting to take over.`, `And I like ${X}'s position here.`, `${X} has the upper wing.`]);
+    if (!now.side) return this.pick('level');
+    if (now.level === 2) return this.pick('winning', now.side);
+    return this.pick(was.level === 2 && was.side === now.side ? 'slipping' : 'better', now.side);
   }
 
-  aside() {
-    return this.pick('aside', ['', 'Nice and calm so far.', '', 'So far, so sensible.', '', 'Nobody is in a hurry.', '',
-      'Sorry, there was a crumb on my desk.', '', 'I\'m keeping one eye on this. The other eye is also on this.']);
-  }
+  aside() { return this.chance(0.45) ? this.pick('aside') : ''; }
 
   /** Moves `from`+1 .. `to`, read out in one go. */
   quiet(from, to) {
     if (to <= from) return;
     const ms = this.review.moves.slice(from, to);
-    const list = ms.map((m) => inList(m.san)), [a, b] = ms;
+    const [a, b] = ms;
     const text = [ms.length === 1 ? `${does(this.who(a.color), a.san)}.`
       : ms.length === 2 ? `${does(this.who(a.color), a.san)}, and ${does(this.who(b.color), b.san)}.`
-        : this.pick('list', ['', 'We continue with ', 'Then ', 'Next up: ']) + `${list.join(', ')}.`].map(cap);
+        : cap(`${this.pick('list')} ${ms.map((m) => inList(m.san)).join(', ')}.`.trim())];
     const before = this.game.moves[from].fenBefore, after = this.game.moves[to - 1].fenAfter;
-    if (queensOn(before) && !queensOn(after) && !/[qQ]/.test(after.split(' ')[0])) text.push('And the queens come off the board.');
+    if (queensOn(before) && !queensOn(after) && !/[qQ]/.test(after.split(' ')[0])) text.push(this.pick('queens'));
     text.push(this.news(to) || this.aside());
     this.beat(from, text, { plies: to - from });
   }
@@ -215,52 +243,113 @@ class Script {
     let from = 0;
     while (from < to) {
       const end = Math.min(to, from + GROUP);
-      const list = this.review.moves.slice(from, end).map((m) => spoken(m.san)).join(', ');
-      this.beat(from, [from === 0 ? `We start with ${list}.` : `${cap(list)}.`,
-        end === to && name ? `And that is ${/^[AEIOU]/.test(name) ? 'an opening called ' : 'the '}${name}.`.replace('the The ', 'the ') : ''], { plies: end - from });
+      const list = this.review.moves.slice(from, end).map((m) => inList(m.san)).join(', ');
+      this.beat(from, [from === 0 ? `${this.pick('theoryStart')} ${list}.` : cap(`${this.pick('list')} ${list}.`.trim()),
+        end === to && name ? this.pick('opening', null, { n: theOpening(name) }) : ''], { plies: end - from });
       from = end;
     }
-    if (to < this.N) this.beats[this.beats.length - 1].text.push('From here on, they are out of my opening book.');
+    if (this.deep) this.openingTalk(name, to);
+    if (to < this.N) this.beat(to, [this.pick('outOfBook')]);
   }
 
+  /** The deep dive's lesson: what the opening is about, then its sidelines on the board. */
+  openingTalk(name, to) {
+    const idea = openingIdea(name), sans = this.review.moves.slice(0, to).map((m) => m.san);
+    if (idea) {
+      this.chapter('The idea of this opening');
+      this.beat(to, [this.pick('classroom'), idea.idea], { mood: 'great' });
+      this.beat(to, ['w', 'b'].map((c) => this.book.pick('wantsOpening', { X: SIDE[c], n: idea[c] })));
+    }
+    const others = sidelines(sans);
+    if (!others.length) return;
+    this.chapter('The sidelines');
+    let at = -1;
+    for (const line of others) {
+      const X = SIDE[line.at % 2 ? 'b' : 'w'];
+      this.beat(line.at, [
+        line.at !== at ? this.pick('crossroads') : '',
+        `${this.book.pick('couldAlso', { X })} ${line.sans.map(inList).join(', ')}.`,
+        this.pick('thatsThe', null, { n: line.name }), line.about,
+      ], { line: { sans: line.sans, score: null } });
+      at = line.at;
+    }
+    this.beat(to, [this.pick('chosen')]);
+  }
+
+  // ---------------------------------------------------------------- plans
+  /** Plies where the talk can stop for a look at both sides' plans: quiet moves all around, no
+   *  trade half done, a game still open. One is drawn from each stretch of the game, so they are spread out. */
+  planStops(from) {
+    const { moves, graph } = this.review;
+    const fits = [];
+    for (let ply = Math.max(from + 4, 10); ply < this.N - 3; ply++) {
+      const near = moves.slice(ply - 1, ply + 1);
+      if (near.every((m) => isQuiet(m) && !isBusy(m)) && Math.abs(graph[ply] - 50) < 40 && !pliesToMate(near[0].scoreAfter, 'w') && !pliesToMate(near[0].scoreAfter, 'b')) fits.push(ply);
+    }
+    const n = Math.min(this.most.plans, Math.max(1, Math.floor((this.N - from) / PLANS_EVERY)));
+    const span = (this.N - from) / n, stops = new Set();
+    let last = -Infinity;
+    for (let k = 0; k < n; k++) {
+      const here = fits.filter((p) => p >= from + k * span && p < from + (k + 1) * span && p - last >= 8);
+      if (!here.length) continue;
+      last = here[Math.floor(this.book.random() * here.length)];
+      stops.add(last);
+    }
+    return stops;
+  }
+
+  /** What both sides are playing for after `ply` moves. */
+  plans(ply) {
+    const next = this.review.moves[ply], fen = this.game.moves[ply].fenBefore;
+    const ex = explainPosition(fen, next.scoreBefore && { score: next.scoreBefore, pv: toUci(fen, next.bestPvSan) });
+    this.chapter(`The plans at move ${Math.floor(ply / 2) + 1}`);
+    this.beat(ply, [this.pick('pause')], { mood: 'great' });
+    ex.goals.forEach((g, i) => {
+      const [n, more] = this.named(g.text.replace(/^\w+ aims to /, '').replace(/\.$/, '').replace(/\bits\b/g, 'the')).split(/: (.*)/);
+      this.beat(ply, [this.pick(i ? 'goalToo' : 'goal', g.side, { n }), more ? `${cap(more)}.` : ''], { marks: g.squares });
+    });
+    if (this.deep) {
+      [ex.pro[0], ex.con[0]].filter(Boolean).forEach((r, i) => {
+        this.beat(ply, [i ? '' : this.pick('features'), this.named(r.text)], { marks: r.squares ?? [] });
+      });
+    }
+    this.beat(ply, [this.pick('onward')]);
+  }
+
+  // ---------------------------------------------------------------- moments
   /** The answer to "does X see it?", if it was asked before this move. */
   answer(m) {
     if (!this.asked) return '';
     this.asked = false;
-    const X = this.who(m.color);
-    if (['brilliant', 'great', 'best', 'excellent', 'forced'].includes(m.classification)) return `And yes, ${X} sees it!`;
-    return m.classification === 'good' ? 'Well, almost.' : `And no! ${X} misses it!`;
+    if (['brilliant', 'great', 'best', 'excellent', 'forced'].includes(m.classification)) return this.pick('sees', m.color);
+    return this.pick(m.classification === 'good' ? 'almost' : 'blind', m.color);
   }
 
   /** Whether the reply to the error at `ply` is worth asking the viewer about. */
   ask(m) {
     if (m.ply >= this.N || moveLoss(m) < 20) return '';
     this.asked = true;
-    return `Does ${this.who(other(m.color))} see it?`;
+    return this.pick('ask', m.color);
   }
 
   error(m) {
     const X = this.who(m.color), at = m.ply - 1, loss = moveLoss(m);
-    const why = m.facts?.why ? `${cap(m.facts.why).replace(/White|Black/, (s) => this.who(s === 'White' ? 'w' : 'b'))}.` : '';
+    const why = m.facts?.why ? `${this.named(cap(m.facts.why))}.` : '';
     const toldBy = /upper hand|lost|equalize|winning position/.test(why);    // says who is better already
     const reply = this.answer(m);
     const change = this.news(m.ply), news = toldBy ? '' : change;
     if (m.classification === 'inaccuracy') {
-      this.beat(at, [reply, `${does(X, m.san)}.`, `${this.pick('meh', ['Hmm, not ideal.', 'A little sloppy.', 'I would not have played that, and I am a bird.'])} ${why}`,
-        m.bestSan ? `${cap(spoken(m.bestSan))} was better.` : '', news], { plies: 1 });
+      this.beat(at, [reply, `${does(X, m.san)}.`, this.pick('meh'), why,
+        m.bestSan ? cap(this.pick('better2', null, { n: brief(m.bestSan) })) : '', news], { plies: 1 });
       return;
     }
     const big = loss >= 25 || m.classification === 'blunder';
     if (big) this.chapter(`${X}'s ${{ blunder: 'blunder', miss: 'missed chance', mistake: 'mistake' }[m.classification]}`);
-    if (big && !reply && this.whatIfs.has(m.ply)) {
-      this.beat(at, [this.pick('uhoh', [`Now, watch ${X} very closely here.`, `${X} to move. And this is where it goes wrong.`, 'Okay. Deep breath, everyone.'])]);
-    }
-    const drop = `${X}'s winning chances go from ${Math.round(povWin(m.winBefore, m.color))} percent to ${Math.round(povWin(m.winAfter, m.color))}.`;
-    const gasp = { blunder: ['Oh no. No, no, no.', 'My feathers just fell off.', 'What is that?!', 'I nearly fell off my perch.'],
-      mistake: ['Ooh, I don\'t like that.', 'That\'s a mistake.', 'Hmm. That one hurts.'],
-      miss: ['It was right there!', 'What a chance to throw away!', 'The door was open!'] }[m.classification];
+    if (big && !reply && this.whatIfs.has(m.ply)) this.beat(at, [this.pick('uhoh', m.color)]);
+    const [a, b] = [m.winBefore, m.winAfter].map((w) => Math.round(povWin(w, m.color)));
     const showBest = this.whatIfs.has(m.ply);
-    this.beat(at, [reply, `${does(X, m.san)}.`, this.pick(m.classification, gasp), why, loss >= 15 ? drop : news], { plies: 1 });
+    this.beat(at, [reply, `${does(X, m.san)}.`, this.pick(m.classification, m.color), why,
+      loss >= 15 ? this.pick('drop', m.color, { a, b }) : news], { plies: 1 });
     if (showBest) this.shouldHave(m);
     const ask = this.ask(m);
     if (ask) this.beat(m.ply, [ask]);
@@ -274,29 +363,27 @@ class Script {
     const then = good.side === m.color ? (good.level === 2 ? `and ${X} is winning` : `and ${X} is better`)
       : good.side ? `and ${X} is still in the game` : 'and it\'s about equal';
     this.beat(m.ply - 1, [
-      this.pick('instead', [`So what should ${X} have played?`, 'Let me rewind that.', 'Here\'s what I would have done.']) + ` ${cap(spoken(sans[0]))}!`,
-      rest.length ? `After that it could go ${rest.join(', ')}, ${then}.` : `${cap(then.slice(4))}.`,
+      this.pick('instead', m.color), `${cap(made(sans[0]))}!`,
+      rest.length ? `${this.pick('couldGo')} ${rest.join(', ')}, ${then}.` : `${cap(then.slice(4))}.`,
     ], { line: { sans, score: m.scoreBefore }, arrows: m.bestUci ? [this.arrow(m.bestUci, 'good')] : [] });
-    this.beat(m.ply, [this.pick('back', ['But that\'s not what happened.', 'Back to the real game.', 'Sadly, back to reality.'])]);
+    this.beat(m.ply, [this.pick('back')]);
   }
 
   /** "Can you find it?" before a brilliant or great move. */
   puzzle(m) {
-    const X = this.who(m.color);
-    this.beat(m.ply - 1, [this.answer(m),
-      m.classification === 'brilliant' ? `Stop everything. ${X} to move, and there is a stunner on the board.` : `${X} to move, and only one move does the job.`,
-      'Can you find it? I\'ll give you a moment.'], { wait: THINK, mood: 'great' });
+    this.beat(m.ply - 1, [this.answer(m), this.pick(m.classification === 'brilliant' ? 'puzzleStunner' : 'puzzleGreat', m.color),
+      this.pick('think')], { wait: THINK, mood: 'great' });
   }
 
   brilliant(m) {
     const X = this.who(m.color), sac = m.facts?.sac;
     this.chapter(`${X}'s stunner`);
     if (this.puzzles.has(m.ply)) this.puzzle(m);
-    const offer = !sac ? '' : sac.ignored ? `The ${sac.piece} on ${sac.square} is hanging, and ${X} does not care!`
-      : sac.piece ? `${X} just gives away the ${sac.piece}!` : `${X} just gives up material!`;
+    const offer = !sac ? '' : this.pick(sac.ignored ? 'hanging' : sac.piece ? 'gives' : 'givesStuff', m.color, { p: sac.piece, s: sac.square });
     const mate = pliesToMate(m.scoreAfter, other(m.color));
-    this.beat(m.ply - 1, [this.answer(m), `${cap(spoken(m.san))}!`, this.pick('wow', ['Are you kidding me?!', 'Ca-caw! What a move!', 'I am flapping. I am actually flapping.']),
-      offer, mate && povWin(m.winAfter, m.color) > 50 ? (mate <= 2 ? 'And it\'s mate next move!' : `And it's mate in ${Math.ceil(mate / 2)}!`) : 'And it works!'], { plies: 1, marks: sac?.square ? [sac.square] : [] });
+    this.beat(m.ply - 1, [this.answer(m), `${cap(made(m.san))}!`, this.pick('wow'),
+      offer, mate && povWin(m.winAfter, m.color) > 50 ? (mate <= 2 ? 'And it\'s mate next move!' : `And it's mate in ${Math.ceil(mate / 2)}!`) : this.pick('works')],
+    { plies: 1, marks: sac?.square ? [sac.square] : [] });
     this.said = standing(m.winAfter);
     this.ifTaken(m, sac);
   }
@@ -306,22 +393,20 @@ class Script {
     const reply = this.review.moves[m.ply];
     const sans = (reply?.bestPvSan || []).slice(0, 4);
     if (!sac?.square || sans.length < 2 || reply.san === sans[0] || !sans[0].includes(`x${sac.square}`)) return;
-    this.beat(m.ply, [`If ${this.who(reply.color)} takes it, then ${joinList(sans.slice(1).map(inList))}.`],
+    this.beat(m.ply, [`If ${this.who(reply.color)} ${MOVE}takes it, then ${joinList(sans.slice(1).map(inList))}.`],
       { line: { sans, score: m.scoreAfter } });
   }
 
   great(m) {
-    const X = this.who(m.color);
     if (this.puzzles.has(m.ply)) this.puzzle(m);
-    this.beat(m.ply - 1, [this.answer(m), `${cap(spoken(m.san))}!`,
-      this.pick('sharp', [`The only move, and ${X} finds it.`, `Everything else lets it slip. Very sharp from ${X}.`, `That is a sharp eye. Almost bird-like, ${X}.`]), this.news(m.ply)], { plies: 1 });
+    this.beat(m.ply - 1, [this.answer(m), `${cap(made(m.san))}!`, this.pick('sharp', m.color), this.news(m.ply)], { plies: 1 });
   }
 
   sly(m) {
-    const X = this.who(m.color), bait = m.facts?.bait;
-    this.beat(m.ply - 1, [this.answer(m), `${does(X, m.san)}.`, 'Ooh, that\'s sneaky. It\'s a trap!'], { plies: 1 });
+    const bait = m.facts?.bait;
+    this.beat(m.ply - 1, [this.answer(m), `${does(this.who(m.color), m.san)}.`, this.pick('sneaky', m.color)], { plies: 1 });
     if (bait?.refutation) {
-      this.beat(m.ply, [`If ${this.who(other(m.color))} gets greedy with ${spoken(bait.san)}, then ${inList(bait.refutation)}. Ouch.`],
+      this.beat(m.ply, [`If ${this.who(other(m.color))} gets greedy with ${made(bait.san)}, then ${inList(bait.refutation)}.`, this.pick('ouch')],
         { line: { sans: [bait.san, bait.refutation], score: bait.score } });
     }
     this.said = standing(m.winAfter);
@@ -329,7 +414,7 @@ class Script {
 
   mate(m) {
     this.chapter('Checkmate');
-    this.beat(m.ply - 1, [this.answer(m), `${cap(spoken(m.san))}!`, `It's all over. ${this.who(m.color)} wins!`], { plies: 1, mood: 'brilliant' });
+    this.beat(m.ply - 1, [this.answer(m), `${cap(made(m.san))}!`, this.pick('mated', m.color)], { plies: 1, mood: 'brilliant' });
   }
 
   /** A move with something of its own to say; false for a quiet one. */
@@ -340,7 +425,7 @@ class Script {
     else if (cls === 'great') this.great(m);
     else if (cls === 'sly') this.sly(m);
     else if (RETRY_CLASSES.has(cls)) this.error(m);
-    else if (this.asked) this.beat(m.ply - 1, [this.answer(m), `${cap(spoken(m.san))}.`, this.news(m.ply)], { plies: 1 });
+    else if (this.asked) this.beat(m.ply - 1, [this.answer(m), `${cap(made(m.san))}.`, this.news(m.ply)], { plies: 1 });
     else return false;
     return true;
   }
@@ -352,24 +437,26 @@ class Script {
     if (from < 0) from = N;
     if (from) this.theory(from);
     else this.chapter('The game');
+    const stops = this.planStops(from);
     let endgame = gamePhase(game.startFen) === 'endgame', mating = false;
     for (let i = from; i < N; i++) {
       const m = review.moves[i];
-      const isSpecial = !['best', 'excellent', 'good', 'forced', 'book'].includes(m.classification) || m.san.endsWith('#') || this.asked;
+      const isSpecial = !isQuiet(m) || this.asked;
       const newEndgame = !endgame && gamePhase(game.moves[i].fenBefore, i + 1) === 'endgame';
-      if (isSpecial || newEndgame || i - from >= GROUP) { this.quiet(from, i); from = i; }
+      const stop = stops.has(i) && !this.asked;
+      if (isSpecial || newEndgame || stop || i - from >= GROUP) { this.quiet(from, i); from = i; }
       if (newEndgame) {
         endgame = true;
         this.chapter('The endgame');
-        this.beat(i, [this.pick('end', ['And we have reached an endgame. Kings, wake up!', 'Most of the pieces have flown away, so this is an endgame now.'])]);
+        this.beat(i, [this.pick('endgame')]);
       }
+      if (stop) { this.plans(i); if (!isSpecial) this.chapter('Back to the game'); }
       if (isSpecial && this.special(m)) from = i + 1;
       const plies = pliesToMate(m.scoreAfter, other(m.color));
       if (plies && !mating && i + 1 < N) {
         this.quiet(from, i + 1);
         from = i + 1;
-        const X = this.who(m.scoreAfter.mate > 0 ? 'w' : 'b');
-        if (m.classification !== 'brilliant') this.beat(i + 1, [`I can smell checkmate. ${X} has mate in ${Math.ceil(plies / 2)}.`], { mood: 'great' });
+        if (m.classification !== 'brilliant') this.beat(i + 1, [this.pick('smellMate', m.scoreAfter.mate > 0 ? 'w' : 'b', { n: Math.ceil(plies / 2) })], { mood: 'great' });
         this.said = standing(m.winAfter);
       }
       mating = !!plies;
@@ -398,7 +485,8 @@ export const canShow = (review) => !!review?.moves.length && review.moves.every(
 /**
  * @param {import('../review/analysis.js').Review} review  finished (canShow)
  * @param {{w: string, b: string}} names  the players' names
+ * @param {{deep?: boolean, book?: Phrasebook}} options
  */
-export function buildShow(review, game, names = SIDE) {
-  return new Script(review, game, names).build();
+export function buildShow(review, game, names = SIDE, options = {}) {
+  return new Script(review, game, names, options).build();
 }

@@ -1,0 +1,171 @@
+// phrases.js - Rookie's stock of lines for RookieTV, and the phrasebook that deals them out so
+// that a line only comes back when every other one of its kind has been used.
+//
+// {X} is the player a line is about, {Y} the opponent, {p} a piece, {s} a square, {n} a number,
+// {a} and {b} percentages. A line that would only be true sometimes doesn't belong here.
+
+export const PHRASES = {
+  // ------------------------------------------------------------ beginning
+  hello: [
+    'Caw caw, chess birds! Rookie here, live from my nest.',
+    'Hello hello, my little fledglings! It\'s Rookie, back on the perch.',
+    'Welcome to RookieTV, the only chess channel run by an actual rook!',
+    'Ruffle those feathers and grab a snack. It\'s Rookie time!',
+    'Good morning, good evening, good whatever it is in your tree! I\'m Rookie.',
+    'Oh! You\'re early. I was just polishing my shiny things. Hi, I\'m Rookie!',
+    'Is this thing on? Tap tap. Caw. Yes! Welcome to RookieTV!',
+    'Settle down in the back row, sparrows. The show is starting!',
+    'Fresh coffee, fresh worms, fresh chess. Welcome to RookieTV!',
+    'Another day, another game to pick apart with my beak. Hello, everybirdy!',
+  ],
+  teaseStunner: [
+    'Stick around, because there is a move in this game that made me drop my breakfast worm.',
+    'There is a move coming that I have already watched four times. You\'ll know it when you see it.',
+    'Somebody in this game plays something outrageous. I won\'t say who. Yet.',
+    'I need you awake for this one, because there\'s a proper stunner in it.',
+    'There\'s a move in here I would happily have tattooed on my wing.',
+  ],
+  teaseBlunders: [
+    'There are {n} blunders in this one, so hold on to your feathers.',
+    'I counted {n} blunders. Nobody is safe.',
+    'This game has {n} blunders in it. It is chaos, and I love chaos.',
+    'With {n} blunders to get through, we\'d better start.',
+  ],
+  teaseBlunder: [
+    'There\'s one big blunder in this game. Try to spot it before I start shrieking.',
+    'One move in here is a real stinker. Let\'s see if you catch it.',
+    'It only takes one bad move, and this game has exactly one blunder.',
+    'Somewhere in here, somebody has a very bad moment. Just the one.',
+  ],
+  teaseClean: [
+    'No blunders here, just two sides having a proper fight.',
+    'This one is tidy. Suspiciously tidy. Let me show you.',
+    'There isn\'t a single blunder in it. I checked twice.',
+    'Nobody blunders in this one, so it\'s all about the small things.',
+  ],
+  theoryStart: ['We start with', 'Off we go:', 'The game begins', 'Here come the first moves:', 'It opens with', 'Clocks on, and it\'s'],
+  opening: ['And that is {n}.', 'That gives us {n}.', 'Which makes it {n}.', 'And there it is: {n}.', 'If you\'re keeping notes, this is {n}.'],
+  outOfBook: [
+    'From here on, they are out of my opening book.', 'And that\'s the last page of my opening book.',
+    'My opening book ends here, so now they have to think.', 'No more theory. From now on it\'s just brains and beaks.',
+    'And we are out of book. This is where the fun starts.', 'That\'s the end of the known path. Into the woods we go.',
+  ],
+
+  // ------------------------------------------------------------ in between
+  list: ['', 'We continue with', 'Then', 'Next up:', 'After that,', 'On we go:', 'The game goes on with', 'Now we get', '', 'What follows is', 'They carry on:'],
+  aside: [
+    'Nice and calm so far.', 'So far, so sensible.', 'Nobody is in a hurry.', 'Sorry, there was a crumb on my desk.',
+    'I\'m keeping one eye on this. The other eye is also on this.', 'You can feel something brewing.', 'Quiet moves, but don\'t fall asleep.',
+    'I\'m going to need more coffee.', 'Everybody\'s being very polite.', 'Hold on, let me fluff my feathers. Okay. Go on.',
+    'If you hear tapping, that\'s the woodpecker upstairs.', 'All perfectly reasonable.', 'Small steps. Small, sneaky steps.',
+    'I have no complaints. That\'s rare for me.', 'This is the part where the pigeons stop watching. Their loss.',
+    'Just shuffling the furniture around.', 'My mother would call this good posture.', 'I\'d nod, but I\'d lose my place.',
+    'Still with me? Good.', 'Nothing on fire yet.',
+  ],
+  queens: ['And the queens come off the board.', 'The queens are gone! It just got a lot quieter.', 'Queens off. Long live the queens.', 'And with that, both queens fly away.'],
+  level: ['And we are level again.', 'So it\'s all square. Anybody\'s game.', 'Everything is balanced once more.', 'And just like that, it\'s even.', 'Back to zero. Nobody is better.', 'The scales tip back to the middle.'],
+  winning: ['{X} is completely winning now.', 'At this point {X} is just winning.', 'This should be over. {X} is winning.', 'If {X} plays sensibly from here, that\'s the game.', '{X} has one claw on the trophy.', 'It\'s {X}\'s game to lose now.'],
+  better: ['{X} is starting to take over.', 'And I like {X}\'s position here.', '{X} has the upper wing.', 'If I had to pick a side, I\'d be {X}.', 'That\'s an edge for {X}.', 'I\'d rather have {X}\'s pieces now.'],
+  slipping: ['{X} is still better, but it\'s not over any more.', '{X} had this wrapped up, and now it\'s only better.', 'Still good for {X}, but the door is open again.', '{X} has let {Y} back in a little.'],
+  endgame: ['And we have reached an endgame. Kings, wake up!', 'Most of the pieces have flown away, so this is an endgame now.', 'Endgame time! Every pawn is precious now.', 'And here we are in the endgame, where kings finally earn their keep.', 'The board is emptying out. Welcome to the endgame.'],
+
+  // ------------------------------------------------------------ what each side wants
+  pause: [
+    'Let\'s stop here for a second. What does each side actually want?', 'Quick break from the moves. What are they both up to?',
+    'Let me freeze the picture here and look at the plans.', 'Before we go on: if you sat down at this board, what would you play for?',
+    'Good moment to zoom out. What is the plan here?', 'Hop up on the perch with me and look at the whole board.',
+  ],
+  goal: ['{X} wants to {n}.', '{X}\'s plan is to {n}.', 'If I were {X}, I\'d look to {n}.', 'For {X}, the job is to {n}.', '{X} should be trying to {n}.'],
+  goalToo: ['And {X}? The plan there is to {n}.', '{X}, meanwhile, wants to {n}.', 'On the other side, {X} is hoping to {n}.', 'And over in {X}\'s camp, the idea is to {n}.', 'As for {X}, it\'s time to {n}.'],
+  features: ['Here\'s what jumps out at me.', 'Look at this.', 'You should notice this.', 'Let me point at something with my beak.', 'This is what a position is made of.', 'See what I see?'],
+  onward: ['Right, let\'s see who gets there first.', 'Keep that in mind. On we go.', 'Okay, unfreeze!', 'Now you know what to look for.', 'Let\'s see if they agree with me.', 'And back to the action.'],
+
+  // ------------------------------------------------------------ things going wrong
+  meh: ['Hmm, not ideal.', 'A little sloppy.', 'I would not have played that, and I am a bird.', 'Meh.', 'Not a disaster, but not great.', 'My left wing twitched at that one.', 'There was something better.', 'I\'ll allow it, but I\'m writing it down.', 'A tiny bit off.', 'That\'s a slightly bent feather.', 'Close, but no worm.', 'Hmm. Hmm, hmm, hmm.'],
+  better2: ['{n} was better.', 'I prefer {n}.', '{n} was the move.', 'Rookery2 likes {n} more.', 'I\'d have gone for {n}.', '{n} was stronger.'],
+  uhoh: ['Now, watch {X} very closely here.', '{X} to move. And this is where it goes wrong.', 'Okay. Deep breath, everyone.', 'I have to warn you about the next move.', 'Cover the little ones\' eyes for this.', '{X} is thinking. {X} should think a bit longer.', 'You may want to look away. I can\'t.', 'And now. Oh dear. And now.'],
+  blunder: ['Oh no. No, no, no.', 'My feathers just fell off.', 'What is that?!', 'I nearly fell off my perch.', 'Caaaw! Why?!', 'Somebody hide the scoresheet.', 'I just spat out my coffee.', 'That hurt me physically.', 'I need a moment. Okay. No, another moment.', 'And that is a blunder, ladies and gentlebirds.', 'Even the pigeons are laughing.', 'I\'ve seen eggs with better ideas.', 'Take it back! Oh. You can\'t.'],
+  mistake: ['Ooh, I don\'t like that.', 'That\'s a mistake.', 'Hmm. That one hurts.', 'And that\'s the wrong branch.', 'Nope. Not that one.', 'I just made a face. You can\'t see it, but I did.', 'That\'s going to leave a mark.', 'Oh, that\'s a pity.', 'My tail feathers are drooping.', 'Wrong tree, my friend.', 'Tempting, but no.'],
+  miss: ['It was right there!', 'What a chance to throw away!', 'The door was open!', 'The worm was on the plate!', 'So close to something lovely.', 'That was a gift, and it went back in the box.', 'You had one job!', 'I can see it. Why can\'t they see it?'],
+  drop: ['{X}\'s winning chances go from {a} percent to {b}.', 'That takes {X} from {a} percent down to {b}.', 'On the big scoreboard, {X} drops from {a} percent to {b}.', '{X} had {a} percent before that. Now it\'s {b}.', 'Winning chances for {X}: {a} percent before, {b} after.'],
+  instead: ['So what should {X} have played?', 'Let me rewind that.', 'Here\'s what I would have done.', 'Back up, back up. Look at this instead.', 'Give me the pieces for a second.', 'What was the right move?', 'In a kinder world, {X} plays this.', 'Now let me show you the good version.'],
+  couldGo: ['After that it could go', 'Then maybe', 'One way it might continue is', 'You might see', 'From there, perhaps'],
+  back: ['But that\'s not what happened.', 'Back to the real game.', 'Sadly, back to reality.', 'Okay, put the pieces back.', 'Lovely. Didn\'t happen.', 'Anyway! Where were we?', 'That was the dream. Here\'s the game.', 'Rewind, rewind. Here we are.'],
+  ask: ['Does {Y} see it?', 'Will {Y} make {X} pay?', 'Over to {Y}. Is it going to be punished?', 'Now, can {Y} find the best reply?', 'All eyes on {Y}.', 'This is a chance for {Y}. Well?'],
+  sees: ['And yes, {X} sees it!', 'Oh yes. {X} is wide awake.', 'Of course {X} finds it.', '{X} does not need to be asked twice.', 'Punished! Nicely done.', '{X} pounces!', 'Sharp eyes, {X}.'],
+  almost: ['Well, almost.', 'Not quite the best, but fine.', 'Close enough.', 'A decent answer, if not the best one.'],
+  blind: ['And no! {X} misses it!', 'No! {X} looks right past it!', 'Oh, {X}. It was there.', 'Nope! {X} lets it go.', 'Ah, {X} walks right by it!'],
+
+  // ------------------------------------------------------------ things going right
+  puzzleStunner: ['Stop everything. {X} to move, and there is a stunner on the board.', 'Hold it right there. {X} has something spectacular.', 'Freeze! There\'s a brilliant move for {X} here.', 'This is it. This is the moment. {X} to move.'],
+  puzzleGreat: ['{X} to move, and only one move does the job.', 'Careful now. {X} has exactly one good move.', 'Tricky moment for {X}. There\'s one right answer.', 'Here\'s a little test. One move works for {X}, and the rest don\'t.'],
+  think: ['Can you find it? I\'ll give you a moment.', 'Have a look. I\'ll hum quietly.', 'Take a few seconds. No peeking at the engine.', 'See it? I\'ll wait.', 'Your turn. Tick, tock.', 'Think like a bird. Look at the whole board.'],
+  wow: ['Are you kidding me?!', 'Ca-caw! What a move!', 'I am flapping. I am actually flapping.', 'Somebody frame that!', 'That is ridiculous. I love it!', 'I got goosebumps, and I\'m not even a goose!', 'Oh, that is filthy!', 'Every bird in this tree just stood up!'],
+  hanging: ['The {p} on {s} is hanging, and {X} does not care!', '{X} leaves the {p} on {s} just sitting there!', 'Yes, the {p} on {s} can be taken. {X} knows!'],
+  gives: ['{X} just gives away the {p}!', '{X} puts the {p} right in the fire!', 'That\'s a whole {p}, on the house, from {X}!', 'Take my {p}, says {X}!'],
+  givesStuff: ['{X} just gives up material!', '{X} is throwing pieces around like breadcrumbs!', 'Material? {X} doesn\'t need material!'],
+  works: ['And it works!', 'And the best part? It\'s completely sound!', 'And Rookery2 agrees with every bit of it!', 'And it holds up!'],
+  sharp: ['The only move, and {X} finds it.', 'Everything else lets it slip. Very sharp from {X}.', 'That is a sharp eye. Almost bird-like, {X}.', 'One good move on the board, and {X} plays it.', '{X} threads the needle.', 'I\'d give that a shiny button, and I don\'t give those away.', 'Exactly right, and nothing else would do.'],
+  sneaky: ['Ooh, that\'s sneaky. It\'s a trap!', 'Hehe. {X} is setting a trap.', 'Careful, {Y}. That one has teeth.', 'That move is wearing a fake moustache. It\'s a trap!'],
+  ouch: ['Ouch.', 'Snap!', 'Goodbye.', 'And the cage closes.'],
+  smellMate: ['I can smell checkmate. {X} has mate in {n}.', 'It\'s mate in {n} for {X}. The king has nowhere left to hide.', 'Somebody warn the king: {X} has mate in {n}.', 'There\'s no way out now. It\'s mate in {n} for {X}.'],
+  mated: ['It\'s all over. {X} wins!', 'The king is in the cage! {X} wins!', 'And that\'s the game! {X} wins!', 'Ding ding ding! {X} wins!', 'Nowhere to run, nowhere to fly. {X} wins!'],
+
+  // ------------------------------------------------------------ the end
+  accuracy: ['Accuracy time.', 'Let\'s see the report cards.', 'And now, the numbers.', 'Time to weigh the worms.', 'How well did they play?'],
+  favourite: ['My move of the game?', 'If I could keep one move from this, it would be this one.', 'Best moment?', 'The golden feather goes to this one.', 'Which move will I be telling the other rooks about?'],
+  wall: ['That one goes on the nest wall.', 'I\'m having it framed.', 'I would watch that again. I will watch that again.', 'Chef\'s peck.', 'Delicious.'],
+  learn: ['What can we learn?', 'So, homework.', 'Take this home with you.', 'Rookie\'s advice corner.'],
+  bye: [
+    'If you enjoyed that, smash the like button. There isn\'t one, so just caw at your screen.',
+    'Thanks for watching! Subscribe by leaving a shiny object on your windowsill.',
+    'That\'s all from me. I have a worm in the oven.',
+    'My coffee is cold and my seat is warm, so that must be the end of the show.',
+    'Tell your friends. Tell your pigeons.',
+    'If you want more, bring me another game. I\'ll be here. I live here.',
+    'And now I\'m going to go and sit on something shiny.',
+  ],
+  signoff: ['This was Rookie. See you in the next one!', 'Rookie out. Caw!', 'Fly safe, chess birds!', 'Keep your king warm and your beak dry. Bye!', 'I\'ve been Rookie, you\'ve been lovely. Bye bye!'],
+
+  // ------------------------------------------------------------ the deep dive's opening talk
+  classroom: ['Now, this is a deep dive, so let\'s talk about this opening properly.', 'Welcome to the deep dive. First, the opening. Notebooks out!', 'Deep dive, so nobody is skipping the theory. Let\'s go.'],
+  wantsOpening: ['What does {X} want from it? {n}', 'For {X}, the dream is this. {n}', '{X}\'s side of the story? {n}'],
+  crossroads: ['We\'re at a fork in the branch here.', 'Let me stop at this move, because there are other paths.', 'This is a good place to look around.', 'Now, what else is there?', 'Not the only move, of course.'],
+  couldAlso: ['{X} can also go', 'There\'s also', 'Another idea for {X} is', 'Some people prefer', 'You\'ll also run into', '{X} could try', 'Or how about'],
+  thatsThe: ['That\'s {n}.', 'That one is called {n}.', 'Which is {n}.', 'And you\'ve got {n}.', 'They call that {n}.'],
+  chosen: ['But in our game, back to business.', 'In this game, though, they went another way.', 'Right, that\'s the tour. Back to the game.', 'Okay! Let\'s see what they actually chose.', 'Enough sightseeing. Back to the game.'],
+};
+
+/** Deals out PHRASES. random() decides the order; keep one phrasebook for several shows and
+ *  the later ones start with the lines the earlier ones didn't use. */
+export class Phrasebook {
+  constructor(random = Math.random) {
+    this.random = random;
+    this.left = new Map();
+    this.last = new Map();
+  }
+
+  /** The next line of kind `key` with its {placeholders} filled in. */
+  pick(key, vars = {}) {
+    let left = this.left.get(key);
+    if (!left?.length) {
+      left = PHRASES[key].slice();
+      for (let i = left.length - 1; i > 0; i--) {
+        const j = Math.floor(this.random() * (i + 1));
+        [left[i], left[j]] = [left[j], left[i]];
+      }
+      // Not the same line twice in a row when the pile is shuffled again.
+      if (left.length > 1 && left[left.length - 1] === this.last.get(key)) left.unshift(left.pop());
+      this.left.set(key, left);
+    }
+    const line = left.pop();
+    this.last.set(key, line);
+    return line.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  }
+}
+
+/** A repeatable random() for tests. */
+export function seeded(seed) {
+  let x = (seed % 2147483646) + 1;
+  return () => { x = (x * 48271) % 2147483647; return x / 2147483647; };
+}

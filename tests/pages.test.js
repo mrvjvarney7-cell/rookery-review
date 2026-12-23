@@ -29,7 +29,7 @@ test('pages: images have alt text, fields and buttons have names, own links work
 test('pages: the privacy page names what the site saves', async () => {
   const text = (await load('privacy.html')).body.textContent;
   for (const key of ['rookery-review-theme', 'rookery-review-sound']) assert(text.includes(key), key);
-  assert(Object.keys(SETTING_DEFAULTS).join() === 'board,set,app,reactions,sound,voice,shortcuts', 'a new setting: update privacy.html');
+  assert(Object.keys(SETTING_DEFAULTS).join() === 'board,set,app,reactions,sound,voice,speaker,shortcuts', 'a new setting: update privacy.html');
   assert(Object.keys(BOARD_THEMES).length > 0);
 });
 

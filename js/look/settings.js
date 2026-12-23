@@ -7,7 +7,7 @@ import { DEFAULT_SET } from './pieces.js';
 const KEY = 'rookery-review-theme';            // the original key, so saved choices carry over
 const OLD_SOUND_KEY = 'rookery-review-sound';  // where the sound switch used to be kept
 
-export const SETTING_DEFAULTS = Object.freeze({ board: 'plum', set: DEFAULT_SET, app: 'dark', reactions: 'on', sound: 'on', voice: 'on', shortcuts: 'on' });
+export const SETTING_DEFAULTS = Object.freeze({ board: 'plum', set: DEFAULT_SET, app: 'dark', reactions: 'on', sound: 'on', voice: 'on', speaker: '', shortcuts: 'on' });
 
 let current = null;
 
