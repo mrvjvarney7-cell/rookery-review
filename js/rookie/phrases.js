@@ -166,6 +166,7 @@ export const PHRASES = {
   sneaky: ['Ooh, that\'s sneaky. It\'s a trap!', 'Hehe. {X} is setting a trap.', 'Careful, {Y}. That one has teeth.', 'That move is wearing a fake moustache. It\'s a trap!'],
   ouch: ['Ouch.', 'Snap!', 'Goodbye.', 'And the cage closes.'],
   smellMate: ['I can smell checkmate. {X} has mate in {n}.', 'It\'s mate in {n} for {X}. The king has nowhere left to hide.', 'Somebody warn the king: {X} has mate in {n}.', 'There\'s no way out now. It\'s mate in {n} for {X}.'],
+  smellMateFar: ['I can smell checkmate. It\'s a long way off, but {X} can force it.', 'With perfect play, {X} can force checkmate from here. It just takes a while.', 'Somewhere far down this road there\'s a checkmate for {X}, and nobody can stop it.', 'Rookery2 has already seen the end of this one: {X} can force checkmate, many moves from now.'],
   mated: ['It\'s all over. {X} wins!', 'The king is in the cage! {X} wins!', 'And that\'s the game! {X} wins!', 'Ding ding ding! {X} wins!', 'Nowhere to run, nowhere to fly. {X} wins!'],
 
   // ------------------------------------------------------------ the end

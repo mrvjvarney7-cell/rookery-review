@@ -12,7 +12,7 @@
 // Players are called White and Black here; show.js puts their names in.
 
 import { Board, PIECE_NAME, PIECE_VALUE, gamePhase } from '../chess/chess.js';
-import { SIDE, other, joinList, num } from '../chess/words.js';
+import { SIDE, other, joinList, num, FAR_MATE } from '../chess/words.js';
 import { exchangeInfo } from '../review/exchange.js';
 import { explainPosition } from './explain.js';
 import { MOVE, spoken } from './spoken.js';
@@ -191,14 +191,16 @@ export function whyBad(m, replies, fenBefore, fenAfter) {
   const shown = (text, at, sans, say, rest = null, soon = null) => ({ text, line: { at, sans, say, rest, soon } });
   const listed = (sans) => joinList(sans.map((x) => MOVE + inWords(x)));
   const reply = replies[0], mates = m.facts?.why && /^it (allows|misses) mate in (\d+)/.exec(m.facts.why);
+  const far = mates && Number(mates[2]) > FAR_MATE;
   if (mates?.[1] === 'allows') {
-    const text = [`It lets ${Y} give checkmate in ${mates[2]}${reply ? `, starting with ${brief(reply)}` : ''}.`];
+    const lets = `It lets ${Y} ${far ? 'force checkmate in the long run' : `give checkmate in ${mates[2]}`}`;
+    const text = [`${lets}${reply ? `, starting with ${brief(reply)}` : ''}.`];
     const end = replies.findIndex((x) => x.endsWith('#')) + 1, sans = replies.slice(0, end);
     if (!end) return plain(text);
-    return shown(text, 0, sans, [`It lets ${Y} give checkmate in ${mates[2]}.`, `${sentence(listed(sans))}.`],
+    return shown(text, 0, sans, [`${lets}.`, `${sentence(listed(sans))}.`],
       end > 1 ? [`Next comes ${listed(sans.slice(1))}.`] : null, `And ${Y} finds the checkmate. Watch.`);
   }
-  if (mates) return plain([`There was a checkmate in ${mates[2]} here${m.bestSan ? `, starting with ${brief(m.bestSan)}` : ''}.`]);
+  if (mates) return plain([`There was a ${far ? 'long, forced checkmate' : `checkmate in ${mates[2]}`} here${m.bestSan ? `, starting with ${brief(m.bestSan)}` : ''}.`]);
   const played = swing(fenBefore, [m.san, ...replies], c), best = m.bestPvSan.length ? swing(fenBefore, m.bestPvSan, c) : 0;
 
   if (played <= -1 && best - played >= 1 && reply) {
@@ -286,7 +288,7 @@ const sentence = (s) => s.replace(/[a-z]/i, (ch) => ch.toUpperCase());
  *  `plies`: half-moves until mate, when it is forced; `line`: the engine's moves from here. */
 export function resignReason(fen, loser, plies = null, line = []) {
   const b = new Board(fen), winner = other(loser);
-  if (plies) return plies <= 2 ? 'checkmate is coming on the very next move' : `it's mate in ${num(Math.ceil(plies / 2))} and nothing stops it`;
+  if (plies && plies <= 2 * FAR_MATE) return plies <= 2 ? 'checkmate is coming on the very next move' : `it's mate in ${num(Math.ceil(plies / 2))} and nothing stops it`;
   const all = piecesOf(b), down = b.material(winner);
   const pawns = all.filter((p) => p.c === winner && p.t === 'P' && rel(p.sq, winner) >= 6);
   const count = (c, t) => all.filter((p) => p.c === c && p.t === t).length;

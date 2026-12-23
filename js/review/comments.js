@@ -9,7 +9,7 @@
 import { Board, PIECE_VALUE, PIECE_NAME } from '../chess/chess.js';
 import { exchangeInfo } from './exchange.js';
 import { ERROR_NAME } from './classes.js';
-import { SIDE } from '../chess/words.js';
+import { SIDE, FAR_MATE } from '../chess/words.js';
 
 const pick = (list, seed) => list[Math.abs(seed) % list.length];
 
@@ -140,6 +140,10 @@ export function moveFacts(r, c, mv, nextEval) {
 }
 
 export function moveComment(r, c, mv, nextEval) {
+  return comment(r, c, mv, nextEval).replace(/\bmate in (\d+)/g, (said, n) => (n > FAR_MATE ? 'a forced mate' : said));
+}
+
+function comment(r, c, mv, nextEval) {
   const seed = r.ply * 7 + r.san.length;
   const san = r.san, best = r.bestSan;
   switch (r.classification) {

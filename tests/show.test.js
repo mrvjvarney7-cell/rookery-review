@@ -261,7 +261,25 @@ test('why: the moves that punish a mistake can be shown on the board', () => {
   for (const l of [mate, fork]) assertEqual(l.say.join('').split(MOVE).length - 1, l.sans.length);
 });
 
+test('show: a faraway mate is not counted out', () => {
+  const mv = parsePgn('1. e4 e5 2. a3').moves[2], m = { color: 'w', san: 'a3', uci: 'a2a3', bestSan: 'Nf3', bestPvSan: ['Nf3'] };
+  const why = (text) => whyBad({ ...m, facts: { why: text } }, ['Nf6'], mv.fenBefore, mv.fenAfter).text.join(' ');
+  assertEqual(why('it allows mate in 35'), 'It lets Black force checkmate in the long run, starting with knight f6.');
+  assertEqual(why('it misses mate in 35'), 'There was a long, forced checkmate here, starting with knight f3.');
+  assertEqual(why('it misses mate in 20'), 'There was a checkmate in 20 here, starting with knight f3.');
+  const { game, review } = reviewed(LONG);
+  for (const [n, counted] of [[35, false], [20, true]]) {
+    // Every score from move 12 on is a mate for White.
+    const moves = review.moves.map((x, i) => (i < 23 ? x : { ...x, scoreAfter: { mate: n } }));
+    const show = buildShow({ ...review, moves }, game, { w: 'Ann', b: 'Bob' });
+    checkShow(show, game);
+    const said = show.beats.map((b) => b.text.join(' ')).join(' ');
+    assert(said.includes(`mate in ${n}`) === counted && (counted || /checkmate/.test(said)), said);
+  }
+});
+
 test('why: giving up', () => {
   assertEqual(resignReason('4k3/8/8/8/8/8/8/3QK3 b - - 0 1', 'b'), 'Black is down a queen and has nothing left to attack with');
   assertEqual(resignReason('4k3/8/8/8/8/8/8/3QK3 b - - 0 1', 'b', 6), 'it\'s mate in three and nothing stops it');
+  assertEqual(resignReason('4k3/8/8/8/8/8/8/3QK3 b - - 0 1', 'b', 70), 'Black is down a queen and has nothing left to attack with');
 });

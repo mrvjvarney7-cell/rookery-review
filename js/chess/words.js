@@ -7,6 +7,8 @@ export const other = (c) => (c === 'w' ? 'b' : 'w');
 
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 export const num = (n) => NUM[n] ?? String(n);
+/** A checkmate more moves away than this isn't counted out: nobody pictures "mate in 35". */
+export const FAR_MATE = 20;
 export const plural = (n, word) => `${num(n)} ${word}${n === 1 ? '' : 's'}`;
 export const some = (n, word) => (n === 1 ? `a ${word}` : plural(n, word));
 export const points = (n) => `${n} point${n === 1 ? '' : 's'}`;

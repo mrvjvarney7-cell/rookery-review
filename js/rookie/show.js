@@ -18,7 +18,7 @@
 import { Board, gamePhase } from '../chess/chess.js';
 import { RETRY_CLASSES } from '../review/classes.js';
 import { pliesToMate, povWin } from '../engine/score.js';
-import { SIDE, other, joinList } from '../chess/words.js';
+import { SIDE, other, joinList, FAR_MATE } from '../chess/words.js';
 import { moveLoss, rookieNotes } from './rookie.js';
 import { explainPosition } from './explain.js';
 import { MOVE, spoken, sayNames, isTopEngine, isRookery } from './spoken.js';
@@ -589,7 +589,7 @@ class Script {
     const offer = !sac ? '' : this.pick(sac.ignored ? 'hanging' : sac.piece ? 'gives' : 'givesStuff', m.color, { p: sac.piece, s: sac.square });
     const mate = pliesToMate(m.scoreAfter, other(m.color));
     this.beat(m.ply - 1, [this.answer(m), `${cap(made(m.san))}!`, this.pick('wow'),
-      offer, mate && povWin(m.winAfter, m.color) > 50 ? (mate <= 2 ? 'And it\'s mate next move!' : `And it's mate in ${Math.ceil(mate / 2)}!`) : this.pick('works')],
+      offer, mate && povWin(m.winAfter, m.color) > 50 ? (mate <= 2 ? 'And it\'s mate next move!' : mate > 2 * FAR_MATE ? 'And it wins by force!' : `And it's mate in ${Math.ceil(mate / 2)}!`) : this.pick('works')],
     { plies: 1, marks: sac?.square ? [sac.square] : [] });
     this.said = standing(m.winAfter);
     this.held(m.ply);
@@ -666,7 +666,7 @@ class Script {
       if (plies && !mating && i + 1 < N) {
         this.quiet(from, i + 1);
         from = i + 1;
-        if (m.classification !== 'brilliant') this.beat(i + 1, [this.pick('smellMate', m.scoreAfter.mate > 0 ? 'w' : 'b', { n: Math.ceil(plies / 2) })], { mood: 'great' });
+        if (m.classification !== 'brilliant') this.beat(i + 1, [this.pick(plies > 2 * FAR_MATE ? 'smellMateFar' : 'smellMate', m.scoreAfter.mate > 0 ? 'w' : 'b', { n: Math.ceil(plies / 2) })], { mood: 'great' });
         this.said = standing(m.winAfter);
       }
       mating = !!plies;
