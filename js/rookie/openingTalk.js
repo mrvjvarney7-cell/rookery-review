@@ -2,7 +2,7 @@
 // opening, what both sides want, and the sidelines (from the opening book, review/openings.js).
 //
 //   openingIdea('Ruy Lopez: Exchange Variation') -> {idea, w, b} | null
-//   sidelines(sans)  the named ways to leave the game's opening moves:
+//   sidelines(sans)  the named ways to leave the game's opening moves, after the first few:
 //                    [{at: ply, sans, name: 'the Exchange Variation', family, about}]
 
 import { bookName, bookBranches } from '../review/openings.js';
@@ -122,7 +122,8 @@ function shortName(name) {
   return /^[A-Z]\S*('s|s') /.test(said) && !/^(King's|Queen's|Bishop's)/.test(said) ? said : `the ${said}`;
 }
 
-const MOST = 8;            // sidelines in one tour
+const MOST = 4;            // sidelines in one tour
+const EARLIEST = 5;        // half-moves played before one is worth a stop: nobody needs a tour at move one
 const PER_FAMILY_CHOICE = 3;  // other openings mentioned at one early move
 
 /** The named sidelines around the opening moves `sans`, in the order they come up. The ones
@@ -141,7 +142,7 @@ export function sidelines(sans) {
     const n = k && bookName(sans.slice(0, k));
     if (n) { seen.add(shortName(n)); seen.add(shortName(familyOf(n))); }
   }
-  for (let at = 1; at <= sans.length; at++) {
+  for (let at = EARLIEST; at <= sans.length; at++) {
     const here = [];
     for (const branch of bookBranches(sans.slice(0, at))) {
       if (branch.sans[0] === sans[at]) continue;

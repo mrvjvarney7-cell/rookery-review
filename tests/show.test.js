@@ -3,7 +3,7 @@ import { Board } from '../js/chess/chess.js';
 import { parsePgn } from '../js/chess/pgn.js';
 import { bookReady } from '../js/review/openings.js';
 import { reviewGame } from '../js/review/analysis.js';
-import { buildShow as build, canShow, spoken, sayNames, MOVE } from '../js/rookie/show.js';
+import { buildShow as build, canShow, spoken, sayNames, isTopEngine, MOVE } from '../js/rookie/show.js';
 import { PHRASES, Phrasebook, seeded } from '../js/rookie/phrases.js';
 import { openingIdea, sidelines } from '../js/rookie/openingTalk.js';
 import { features, moveIdea, whyBad, resignReason } from '../js/rookie/why.js';
@@ -119,11 +119,21 @@ test('show: tours the opening and its sidelines', () => {
   const { game, review } = reviewed(LONG);
   const deep = buildShow(review, game, { w: 'Ann', b: 'Bob' });
   const has = (show, title) => show.chapters.some((c) => c.title === title);
-  assert(has(deep, 'The idea of this opening') && has(deep, 'The sidelines'));
+  assert(has(deep, 'The idea of this opening') && has(deep, 'The sidelines') && has(deep, 'What both sides want from the opening'));
+  const theory = reviewed('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 *');
+  const all = buildShow(theory.review, theory.game, { w: 'Ann', b: 'Bob' });
+  checkShow(all, theory.game);
+  assert(has(all, 'What both sides want from the opening'), 'a game that never leaves the book');
+  // Nobody needs a tour after a move or two; the ideas come once the pieces are out.
+  const first = deep.beats.find((b) => b.line);
+  assert(first.at >= 5, `first sideline at ${first.at}`);
+  const wants = deep.beats[deep.chapters.find((c) => c.title.startsWith('What both')).beat];
+  assert(wants.at >= 12, `ideas at ${wants.at}`);
+  for (const line of ['e4', 'e4 e5', 'd4 d5 c4 e6']) assertEqual(sidelines(line.split(' ')).length, 0, line);
   assert(openingIdea('Ruy Lopez: Exchange Variation').idea && openingIdea('Nothing') === null && openingIdea(null) === null);
-  for (const line of ['e4', 'e4 e5 Nf3 Nc6 Bb5 a6', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6', 'd4 d5 c4 e6 Nc3 Nf6', 'c4']) {
+  for (const line of ['e4 e5 Nf3 Nc6 Bb5 a6', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6', 'd4 d5 c4 e6 Nc3 Nf6']) {
     const sans = line.split(' '), tour = sidelines(sans);
-    assert(tour.length >= 3 && tour.length <= 8, `${line}: ${tour.length} sidelines`);
+    assert(tour.length >= 2 && tour.length <= 4, `${line}: ${tour.length} sidelines`);
     assertEqual(new Set(tour.map((s) => s.name)).size, tour.length, `${line}: each name once`);
     tour.forEach((s, i) => {
       const b = new Board();
@@ -132,6 +142,24 @@ test('show: tours the opening and its sidelines', () => {
       assert(!i || s.at >= tour[i - 1].at, 'in order');
     });
   }
+});
+
+test('show: humble about top engines, and only about them', () => {
+  assert(['Stockfish 19', 'Lc0', 'Komodo Dragon 3.3', 'stockfish_18'].every((n) => isTopEngine(n)));
+  assert(!['Rookery2', 'maia1', 'Stockfish level 3', 'Stockfish 2400', 'Torchwood', 'Anna', '', undefined].some((n) => isTopEngine(n)));
+  assert(!isTopEngine('Stockfish 17', '2100') && isTopEngine('Stockfish 17', '3600'));
+  const { game, review } = reviewed(LONG, (i) => ((i * 7) % 5) * 150 - 300);
+  const said = (w, b) => {
+    const show = buildShow(review, game, { w, b });
+    checkShow(show, { ...game, headers: { ...game.headers, White: w } });
+    return `${show.title} ${show.beats.map((x) => x.text.join(' ')).join(' ')}`;
+  };
+  const strong = /stronger than me|further than I do|small bird/, loud = new RegExp(PHRASES.blunder.map((p) => p.replace(/[.?]/g, '\\$&')).join('|'));
+  const both = said('Stockfish 19', 'Lc0');
+  assert(strong.test(both) && !loud.test(both), both);
+  const one = said('Stockfish 19', 'Rookery2');
+  assert(strong.test(one) && !/(of|,) Stockfish's \d+ errors|Stockfish (misses|made)/.test(one), one);
+  assert(!strong.test(said('Ann', 'Rookery2')));
 });
 
 test('phrases: every line of a kind is used before one comes back', () => {

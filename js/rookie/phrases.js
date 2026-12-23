@@ -37,6 +37,18 @@ export const PHRASES = {
     'It only takes one bad move, and this game has exactly one blunder.',
     'Somewhere in here, somebody has a very bad moment. Just the one.',
   ],
+  // Top engines are playing. Rookie knows her place.
+  strongBoth: [
+    'I should confess something. These two are a lot stronger than me, but I\'ll see if I can help explain their moves.',
+    'A word of warning: both of these players see much further than I do. I\'ll do my best to explain what they\'re up to.',
+    'I\'m a small bird, and these two are giants. If a move looks strange to me, they probably know something I don\'t.',
+  ],
+  strongOne: [
+    'I should confess something. {X} is a lot stronger than me, but I\'ll see if I can help explain the moves.',
+    'A word of warning: {X} sees much further than I do. I\'ll do my best to explain what it\'s up to.',
+    'I\'m a small bird, and {X} is a giant. If one of its moves looks strange to me, it probably knows something I don\'t.',
+  ],
+  noHomework: ['No homework today. I\'m the one who should be taking lessons from these two.', 'I have no advice for these two. I was taking notes the whole time.', 'I won\'t tell those two how to play chess. I\'ll just say thank you for the lesson.'],
   teaseClean: [
     'No blunders here, just two sides having a proper fight.',
     'This one is tidy. Suspiciously tidy. Let me show you.',
@@ -81,6 +93,9 @@ export const PHRASES = {
 
   // ------------------------------------------------------------ things going wrong
   mehTail: ['which isn\'t quite right', 'and that\'s a little loose', 'which is slightly off', 'and there was something better', 'which I don\'t love', 'and that\'s a bit careless', 'which gives a little something away', 'and Rookery2 frowns at that'],
+  mehTailStrong: ['which surprises me a little', 'and my numbers dip a touch', 'which wouldn\'t have been my first choice', 'and I\'d have gone another way, for what that\'s worth', 'and I can\'t quite follow that one'],
+  mistakeTailStrong: ['and that one puzzles me', 'which my numbers don\'t like', 'and I can\'t make that add up', 'and I didn\'t expect that at all'],
+  missTailStrong: ['and I thought there was more here', 'and I expected something sharper', 'and I had my eye on something else'],
   mistakeTail: ['and that\'s a mistake', 'and that\'s the wrong idea', 'which is a real mistake', 'and I don\'t like that at all', 'and that one is going to hurt', 'which goes wrong', 'and that\'s the wrong branch'],
   missTail: ['and the chance is gone', 'and that misses something big', 'but there was much more here', 'and walks right past a gift'],
   answers: ['answers with', 'replies with', 'goes', 'responds with', 'comes back with', 'plays'],
@@ -91,6 +106,11 @@ export const PHRASES = {
   point: ['So here\'s what was wrong with the move before.', 'And that\'s the point.', 'Now you can see why the last move was so bad.'],
   resigns: ['And here {X} resigns, because {n}.', '{X} has seen enough and resigns: {n}.', 'And that\'s it. {X} tips the king over, because {n}.'],
   better2: ['{n} was better.', 'I prefer {n}.', '{n} was the move.', 'Rookery2 likes {n} more.', 'I\'d have gone for {n}.', '{n} was stronger.'],
+  uhohStrong: ['This next one puzzles me.', 'Now, help me out with the next move.', 'I had to look at the next move twice.', 'And here comes one I didn\'t expect.'],
+  mistakeStrong: ['Maybe it sees something I don\'t.', 'It looks wrong to me, but look who\'s playing.', 'Either that\'s a slip, or it\'s over my head.', 'Take my opinion with a pinch of birdseed.'],
+  blunderStrong: ['My numbers fall off a cliff, but {X} looks much deeper than I do.', 'I would call that a blunder, if I dared.', 'Either that\'s a rare slip, or it\'s far over my head.', 'That can\'t be right. Or I can\'t be right.'],
+  missStrong: ['I thought there was something here. Maybe {X} saw why not.', 'I was looking at something else, but what do I know?', 'Maybe my idea had a hole in it.'],
+  insteadStrong: ['Here\'s what I would have played, for what it\'s worth.', 'Let me show you what I expected.', 'My own idea was this.', 'This is the move I was looking at.'],
   uhoh: ['Now, watch {X} very closely here.', '{X} to move. And this is where it goes wrong.', 'Okay. Deep breath, everyone.', 'I have to warn you about the next move.', 'Cover the little ones\' eyes for this.', '{X} is thinking. {X} should think a bit longer.', 'You may want to look away. I can\'t.', 'And now. Oh dear. And now.'],
   blunder: ['Oh no. No, no, no.', 'My feathers just fell off.', 'What is that?!', 'I nearly fell off my perch.', 'Caaaw! Why?!', 'Somebody hide the scoresheet.', 'I just spat out my coffee.', 'That hurt me physically.', 'I need a moment. Okay. No, another moment.', 'And that is a blunder, ladies and gentlebirds.', 'Even the pigeons are laughing.', 'I\'ve seen eggs with better ideas.', 'Take it back! Oh. You can\'t.'],
   mistake: ['Ooh, I don\'t like that.', 'That\'s a mistake.', 'Hmm. That one hurts.', 'And that\'s the wrong branch.', 'Nope. Not that one.', 'That\'s going to leave a mark.', 'Oh, that\'s a pity.', 'My tail feathers are drooping.', 'Wrong tree, my friend.', 'Tempting, but no.'],
@@ -102,6 +122,7 @@ export const PHRASES = {
   ask: ['Does {Y} see it?', 'Will {Y} make {X} pay?', 'Over to {Y}. Is it going to be punished?', 'Now, can {Y} find the best reply?', 'All eyes on {Y}.', 'This is a chance for {Y}. Well?'],
   sees: ['And yes, {X} sees it!', 'Oh yes. {X} is wide awake.', 'Of course {X} finds it.', '{X} does not need to be asked twice.', 'Punished! Nicely done.', '{X} pounces!', 'Sharp eyes, {X}.'],
   almost: ['Well, almost.', 'Not quite the best, but fine.', 'Close enough.', 'A decent answer, if not the best one.'],
+  blindStrong: ['And no, {X} has another idea.', '{X} goes for something else.', 'Not what I had in mind, but {X} must have a reason.'],
   blind: ['And no! {X} misses it!', 'No! {X} looks right past it!', 'Oh, {X}. It was there.', 'Nope! {X} lets it go.', 'Ah, {X} walks right by it!'],
 
   // ------------------------------------------------------------ things going right
@@ -137,6 +158,7 @@ export const PHRASES = {
 
   // ------------------------------------------------------------ the opening talk
   classroom: ['Let\'s talk about this opening properly.', 'First, the opening. Notebooks out!', 'Nobody is skipping the theory on my channel. Let\'s go.', 'So what is this opening all about?'],
+  openingLater: ['The pieces are finding their places now, so let\'s see what this opening is really about.', 'This is a good moment to go back to the opening. What were they both hoping for?', 'Now that the first moves are behind us, here\'s what this opening is meant to give each side.'],
   wantsOpening: ['What does {X} want from it? {n}', 'For {X}, the dream is this. {n}', '{X}\'s side of the story? {n}'],
   crossroads: ['We\'re at a fork in the branch here.', 'Let me stop at this move, because there are other paths.', 'This is a good place to look around.', 'Now, what else is there?', 'Not the only move, of course.'],
   couldAlso: ['{X} can also go', 'There\'s also', 'Another idea for {X} is', 'Some people prefer', 'You\'ll also run into', '{X} could try', 'Or how about'],

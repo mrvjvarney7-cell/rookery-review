@@ -21,12 +21,12 @@ import { pliesToMate, povWin } from '../engine/score.js';
 import { SIDE, other, joinList } from '../chess/words.js';
 import { moveLoss, rookieNotes } from './rookie.js';
 import { explainPosition } from './explain.js';
-import { MOVE, spoken, sayNames } from './spoken.js';
+import { MOVE, spoken, sayNames, isTopEngine } from './spoken.js';
 import { moveIdea, whyBad, features, resignReason, brief } from './why.js';
 import { Phrasebook } from './phrases.js';
 import { openingIdea, sidelines } from './openingTalk.js';
 
-export { MOVE, spoken, sayNames };
+export { MOVE, spoken, sayNames, isTopEngine };
 
 const GROUP = 6;            // most quiet moves between two looks at the position
 const THINK = 4000;
@@ -34,6 +34,7 @@ const MAX_WHATIFS = 10;     // errors that get "what should have been played"
 const MAX_PUZZLES = 4;      // moments where the viewer is asked to find the move
 const MAX_PLANS = 3;        // stops to talk about both sides' plans...
 const MAX_SAME_KIND = 2;
+const OPENING_FROM = 12, OPENING_UNTIL = 24;   // half-moves between which she comes back to the opening
 const PLANS_EVERY = 18;     // ...one per this many plies at most
 
 const cap = (s) => s.replace(/^(◆?)(.)/u, (_, mark, c) => mark + c.toUpperCase());
@@ -84,6 +85,7 @@ class Script {
   constructor(review, game, names, { book = new Phrasebook() } = {}) {
     Object.assign(this, { review, game, book, names: sayNames(names, game.headers) });
     this.N = game.moves.length;
+    this.strong = { w: isTopEngine(names.w, game.headers.WhiteElo), b: isTopEngine(names.b, game.headers.BlackElo) };
     this.beats = [];
     this.chapters = [];
     this.said = { side: null, level: 0 };     // the standing Rookie last told the viewer
@@ -104,6 +106,14 @@ class Script {
   pick(key, c = null, vars = {}) {
     return this.book.pick(key, { ...(c && { X: this.who(c), Y: this.who(other(c)) }), ...vars });
   }
+
+  /** The same about an error `m`. A top engine's odd move gets a humble line, unless it walks into a mate. */
+  react(key, m, vars) {
+    return this.pick(this.doubts(m) ? `${key}Strong` : key, m.color, vars);
+  }
+
+  /** Whether Rookie should doubt her own judgement of the error `m`. */
+  doubts(m) { return this.strong[m.color] && !/mate in/.test(m.facts?.why ?? ''); }
 
   chance(p) { return this.book.random() < p; }
 
@@ -141,11 +151,14 @@ class Script {
       event && !/casual|rated|live chess|game/i.test(event) ? `The event: ${event}.` : '',
       this.teaser(),
     ], { mood: 'great' });
+    const { w, b } = this.strong;
+    if (w || b) this.beat(0, [this.pick(w && b ? 'strongBoth' : 'strongOne', w ? 'w' : 'b')]);
   }
 
   teaser() {
     const c = (cls) => this.review.moves.filter((m) => m.classification === cls).length;
     const n = c('blunder');
+    if (this.review.moves.some((m) => m.classification === 'blunder' && this.doubts(m)) && !c('brilliant')) return '';
     return c('brilliant') ? this.pick('teaseStunner') : n >= 2 ? this.pick('teaseBlunders', null, { n })
       : this.pick(n ? 'teaseBlunder' : 'teaseClean');
   }
@@ -169,12 +182,13 @@ class Script {
 
     const { w, b } = review.players;
     const acc = (p) => Math.round(p.accuracy);
-    const { moments, tips } = rookieNotes(review, game, this.names);
+    const { moments, tips: all } = rookieNotes(review, game, this.names);
+    const tips = all.filter((t) => !['w', 'b'].some((c) => this.strong[c] && t.includes(this.who(c))));     // no advice for a top engine
     const shine = moments.find((m) => m.kind === 'shine');
     this.chapter('Rookie\'s verdict');
     this.beat(N, [
       result,
-      N > 1 ? `${this.pick('accuracy')} ${this.who('w')}: ${acc(w)} percent. ${this.who('b')}: ${acc(b)} percent.` : '',
+      N > 1 ? `${this.pick('accuracy')} ${this.who('w')}: ${acc(w)} percent. ${this.who('b')}: ${acc(b)} percent.${this.strong.w || this.strong.b ? ' By my count, anyway.' : ''}` : '',
     ], { mood: win ? 'brilliant' : 'great' });
     if (shine) {
       const m = review.moves[shine.ply - 1];
@@ -182,7 +196,7 @@ class Script {
         { arrows: [this.arrow(m.uci, 'good')], mood: 'great' });
     }
     this.beat(N, [
-      tips[0] ? this.pick('learn') : '', ...tips.slice(0, 3),
+      ...(this.strong.w && this.strong.b ? [this.pick('noHomework')] : [tips[0] ? this.pick('learn') : '', ...tips.slice(0, 3)]),
       this.pick('bye'), this.pick('signoff'),
     ], { mood: 'brilliant' });
   }
@@ -307,15 +321,19 @@ class Script {
     }
     this.openingTalk(name, to);
     if (to < this.N) this.beat(to, [this.pick('outOfBook')]);
+    // A game with no quiet moment later on: the pieces are out, so now is the time.
+    if (to >= OPENING_FROM && openingIdea(name) && this.openingStop(to) < 0) {
+      this.openingPlans(to, to);
+      if (to < this.N) this.chapter('Back to the game');
+    }
   }
 
-  /** The lesson: what the opening is about, then its sidelines on the board. */
+  /** What the opening is about, then its sidelines on the board, once the game is a few moves old. */
   openingTalk(name, to) {
     const idea = openingIdea(name), sans = this.review.moves.slice(0, to).map((m) => m.san);
     if (idea) {
       this.chapter('The idea of this opening');
       this.beat(to, [this.pick('classroom'), idea.idea], { mood: 'great' });
-      this.beat(to, ['w', 'b'].map((c) => this.book.pick('wantsOpening', { X: SIDE[c], n: idea[c] })));
     }
     const others = sidelines(sans);
     if (!others.length) return;
@@ -332,13 +350,41 @@ class Script {
     this.beat(to, [this.pick('chosen')]);
   }
 
+  /** Where to come back to the opening: the first quiet moment once the pieces are coming out. */
+  openingStop(from) {
+    const { moves } = this.review;
+    if (!from || !openingIdea(moves[from - 1].opening)) return -1;
+    for (let ply = Math.max(from + 2, OPENING_FROM); ply < Math.min(this.N - 1, Math.max(from + 8, OPENING_UNTIL)); ply++) {
+      if (moves.slice(ply - 1, ply + 1).every((m) => isQuiet(m) && !isBusy(m))) return ply;
+    }
+    return -1;
+  }
+
+  /** What each side hoped for from the opening, and how far it has got. */
+  openingPlans(ply, from) {
+    const idea = openingIdea(this.review.moves[from - 1].opening);
+    this.chapter('What both sides want from the opening');
+    this.beat(ply, [this.pick('openingLater')], { mood: 'great' });
+    for (const c of ['w', 'b']) this.beat(ply, [this.book.pick('wantsOpening', { X: SIDE[c], n: idea[c] }), this.progress(ply, c)]);
+  }
+
+  /** "So far, Anna has castled and has one knight or bishop left to bring out." */
+  progress(ply, c) {
+    const b = new Board(this.game.moves[ply - 1].fenAfter), rank = c === 'w' ? '1' : '8';
+    const castled = this.review.moves.slice(0, ply).some((m) => m.color === c && /^[O0]-/.test(m.san));
+    const home = [['b', 'N'], ['c', 'B'], ['f', 'B'], ['g', 'N']].filter(([f, t]) => b.pieceAt(f + rank) === c + t).length;
+    const king = castled ? 'has castled' : b.pieceAt(`e${rank}`) === `${c}K` ? 'hasn\'t castled yet' : '';
+    const out = home ? `has ${['', 'one', 'two', 'three', 'four'][home]} of the knights and bishops still at home` : 'has no knight or bishop left at home';
+    return `So far, ${this.who(c)} ${[king, out].filter(Boolean).join(' and ')}.`;
+  }
+
   // ---------------------------------------------------------------- plans
   /** Plies where the talk can stop for a look at both sides' plans: quiet moves all around, no
    *  trade half done, a game still open. One is drawn from each stretch of the game, so they are spread out. */
-  planStops(from) {
+  planStops(from, earliest = 0) {
     const { moves, graph } = this.review;
     const fits = [];
-    for (let ply = Math.max(from + 4, 10); ply < this.N - 3; ply++) {
+    for (let ply = Math.max(from + 4, 10, earliest); ply < this.N - 3; ply++) {
       const near = moves.slice(ply - 1, ply + 1);
       if (near.every((m) => isQuiet(m) && !isBusy(m)) && Math.abs(graph[ply] - 50) < 40 && !pliesToMate(near[0].scoreAfter, 'w') && !pliesToMate(near[0].scoreAfter, 'b')) fits.push(ply);
     }
@@ -386,7 +432,7 @@ class Script {
     if (!this.asked) return '';
     this.asked = false;
     if (['brilliant', 'great', 'best', 'excellent', 'forced'].includes(m.classification)) return this.pick('sees', m.color);
-    return this.pick(m.classification === 'good' ? 'almost' : 'blind', m.color);
+    return m.classification === 'good' ? this.pick('almost', m.color) : this.react('blind', m);
   }
 
   /** Whether the reply to the error at `ply` is worth asking the viewer about. */
@@ -415,19 +461,19 @@ class Script {
       return said ? '' : cap(this.pick('better2', null, { n: brief(m.bestSan) }).replace(/\.$/, `${this.betterIdea(m)}.`));
     };
     if (m.classification === 'inaccuracy') {
-      this.beat(at, [reply, `${does(X, m.san)}, ${this.pick('mehTail')}.`, ...why, ...(line ? [] : [m.bestSan ? better() : '', news])], { plies: 1 });
+      this.beat(at, [reply, `${does(X, m.san)}, ${this.react('mehTail', m)}.`, ...why, ...(line ? [] : [m.bestSan ? better() : '', news])], { plies: 1 });
       if (line) {
         this.beat(m.ply, line.say, { line });
         this.beat(m.ply, [m.bestSan ? better() : '', news]);
       }
       return;
     }
-    if (big) this.chapter(`${X}'s ${{ blunder: 'blunder', miss: 'missed chance', mistake: 'mistake' }[m.classification]}`);
-    if (big && !reply && showBest) this.beat(at, [this.pick('uhoh', m.color)]);
+    if (big) this.chapter(this.doubts(m) ? `${X}'s puzzling move` : `${X}'s ${{ blunder: 'blunder', miss: 'missed chance', mistake: 'mistake' }[m.classification]}`);
+    if (big && !reply && showBest) this.beat(at, [this.react('uhoh', m)]);
     const [a, b] = [m.winBefore, m.winAfter].map((w) => Math.round(povWin(w, m.color)));
     const after = [!showBest && m.bestSan ? better() : '', loss >= 25 ? this.pick('drop', m.color, { a, b }) : news];
-    this.beat(at, [reply, big ? `${does(X, m.san)}.` : `${does(X, m.san)}, ${this.pick(m.classification === 'miss' ? 'missTail' : 'mistakeTail')}.`,
-      big ? this.pick(m.classification, m.color) : '', ...why, ...(line ? [] : after)], { plies: 1 });
+    this.beat(at, [reply, big ? `${does(X, m.san)}.` : `${does(X, m.san)}, ${this.react(m.classification === 'miss' ? 'missTail' : 'mistakeTail', m)}.`,
+      big ? this.react(m.classification, m) : '', ...why, ...(line ? [] : after)], { plies: 1 });
     if (line) {
       this.beat(m.ply, line.say, { line });
       this.beat(m.ply, after);
@@ -445,7 +491,7 @@ class Script {
     const then = good.side === m.color ? (good.level === 2 ? `and ${X} is winning` : `and ${X} is better`)
       : good.side ? `and ${X} is still in the game` : 'and it\'s about equal';
     this.beat(m.ply - 1, [
-      this.pick('instead', m.color), `${cap(made(sans[0]))}${this.betterIdea(m)}.`,
+      this.react('instead', m), `${cap(made(sans[0]))}${this.betterIdea(m)}.`,
       rest.length ? `${this.pick('couldGo')} ${rest.join(', ')}, ${then}.` : `${cap(then.slice(4))}.`,
     ], { line: { sans, score: m.scoreBefore }, arrows: m.bestUci ? [this.arrow(m.bestUci, 'good')] : [] });
     this.beat(m.ply, [this.pick('back')]);
@@ -549,20 +595,21 @@ class Script {
     if (from < 0) from = N;
     if (from) this.theory(from);
     else this.chapter('The game');
-    const stops = this.planStops(from);
+    const opened = from, opening = this.openingStop(from);
+    const stops = this.planStops(from, opening + 8);
     let endgame = gamePhase(game.startFen) === 'endgame', mating = false;
     for (let i = from; i < N; i++) {
       const m = review.moves[i];
       const isSpecial = !isQuiet(m) || this.asked;
       const newEndgame = !endgame && gamePhase(game.moves[i].fenBefore, i + 1) === 'endgame';
-      const stop = stops.has(i) && !this.asked;
+      const stop = (stops.has(i) || i === opening) && !this.asked;
       if (isSpecial || newEndgame || stop || i - from >= GROUP) { this.quiet(from, i); from = i; }
       if (newEndgame) {
         endgame = true;
         this.chapter('The endgame');
         this.beat(i, [this.pick('endgame')]);
       }
-      if (stop) { this.plans(i); if (!isSpecial) this.chapter('Back to the game'); }
+      if (stop) { if (i === opening) this.openingPlans(i, opened); else this.plans(i); if (!isSpecial) this.chapter('Back to the game'); }
       if (isSpecial && this.special(m)) from = i + 1;
       const plies = pliesToMate(m.scoreAfter, other(m.color));
       if (plies && !mating && i + 1 < N) {
@@ -584,7 +631,7 @@ class Script {
     const X = (m) => this.who(m.color).toUpperCase();
     const stunner = moves.filter((m) => m.classification === 'brilliant').sort((a, b) => povWin(b.winAfter, b.color) - povWin(a.winAfter, a.color))[0];
     if (stunner) return stunner.facts?.sac?.piece ? `${X(stunner)} gives up the ${stunner.facts.sac.piece.toUpperCase()}?! (it works)` : `${X(stunner)} finds a STUNNER`;
-    const worst = moves.filter((m) => m.classification === 'blunder').sort((a, b) => moveLoss(b) - moveLoss(a))[0];
+    const worst = moves.filter((m) => m.classification === 'blunder' && !this.doubts(m)).sort((a, b) => moveLoss(b) - moveLoss(a))[0];
     if (worst) return `The move ${X(worst)} will want to FORGET`;
     if (moves[moves.length - 1].san.endsWith('#')) return `CHECKMATE in ${Math.ceil(moves.length / 2)} moves!`;
     return `${this.names.w} vs ${this.names.b}: nobody blinks`;

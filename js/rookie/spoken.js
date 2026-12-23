@@ -2,6 +2,7 @@
 //
 //   spoken('Nxe5+') -> 'knight takes e5, check'
 //   sayNames({w, b}, headers) -> {w: 'Morphy', b: 'Black'}
+//   isTopEngine(name, elo)  one of the engines that are far stronger than Rookie's own
 
 import { PIECE_NAME } from '../chess/chess.js';
 import { SIDE } from '../chess/words.js';
@@ -22,6 +23,15 @@ export function spoken(san) {
 }
 
 const ENGINES = /^(stockfish|lc0|leela|komodo|dragon|torch|berserk|caissa|obsidian|ethereal|koivisto|rubichess|alphazero|rybka|fritz|houdini|critter|hiarcs|shredder|rookery\d*|maia\d*|crafty|sunfish|plentychess|viridithas|clover|igel|seer|minic|arasan|slowchess|fire|nemorino|wasp|gull|toga|fruit|glaurung)\b/i;
+
+const TOP_ENGINES = /^(stockfish|lc0|leela|komodo|torch|berserk|caissa|obsidian|ethereal|koivisto|rubichess|alphazero|plentychess|viridithas|clover|houdini)(?![a-z])/i;
+
+/** Whether this player is a top engine at full strength: not a "level 3", nor one held down
+ *  to a human rating. `elo` is the rating in the game's headers, if there is one. */
+export function isTopEngine(name, elo) {
+  const n = String(name || '').trim(), limit = /\b([12]\d{3})\b/.exec(n);
+  return TOP_ENGINES.test(n) && !/level|skill|lvl/i.test(n) && !limit && !(Number(elo) > 0 && Number(elo) < 2800);
+}
 
 /** What to call one player: a person's last name, the first word of an engine's name, and the
  *  colour for a username, which is seldom made to be read out. */
