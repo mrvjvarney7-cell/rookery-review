@@ -353,6 +353,7 @@ export function startShow() {
   const { board } = stage;
   if (board.drawing) board.setDrawing(false);
   if (!$('tvStage').firstElementChild) $('tvStage').innerHTML = `${studioSvg()}<div class="tv-think" aria-hidden="true"><i></i><i></i><i></i></div>`;
+  $('tvStage').classList.toggle('gloomy', S.show.gloomy);
   $('tvTitle').textContent = S.show.title;
   offering = false;
   renderVoices();

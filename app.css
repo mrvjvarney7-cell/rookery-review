@@ -870,6 +870,12 @@ select option { background: #1d1a25; }
 .tv-rookie.talking .rk-jaw { animation: tv-jaw .24s ease-in-out infinite alternate; }
 .tv-rookie.talking:not(.react) .rk-head { animation: tv-bob 1.3s ease-in-out infinite; }
 .tv-rookie.talking:not(.react) .rk-wing { animation: tv-gesture 2.6s ease-in-out infinite; }
+/* Rookery loses: rain at the window, and half the party lights are out. */
+.tv-gloom { display: none; }
+.gloomy .tv-gloom { display: inline; }
+.tv-rain { animation: tv-rain .7s linear infinite; }
+.gloomy .tv-bulb:nth-of-type(odd) { animation: none; opacity: .15; }
+@keyframes tv-rain { to { transform: translate(-4.5px, 18px); } }
 @keyframes tv-blink { 0%, 96%, 100% { transform: none; } 98% { transform: scaleY(.08); } }
 @keyframes tv-jaw { from { transform: none; } to { transform: rotate(20deg); } }
 @keyframes tv-bob { 0%, 100% { transform: none; } 35% { transform: rotate(-4deg) translateY(-2px); } 70% { transform: rotate(4deg); } }
@@ -920,7 +926,7 @@ select option { background: #1d1a25; }
 #tvSpeed { font-size: 13px; min-width: 46px; }
 #tvVoice:disabled { opacity: .4; }
 @media (prefers-reduced-motion: reduce) {
-  .tv-rookie.talking .rk-head, .tv-rookie.talking .rk-wing, .tv-rookie .rk-eye, .tv-steam, .tv-bulb, .tv-star, .tv-glint { animation: none !important; }
+  .tv-rookie.talking .rk-head, .tv-rookie.talking .rk-wing, .tv-rookie .rk-eye, .tv-steam, .tv-bulb, .tv-star, .tv-glint, .tv-rain { animation: none !important; }
 }
 /* Stacked layout: the captions lie over the picture, so both fit under the board. */
 @media (max-width: 999px) {

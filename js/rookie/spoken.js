@@ -2,6 +2,7 @@
 //
 //   spoken('Nxe5+') -> 'knight takes e5, check'
 //   sayNames({w, b}, headers) -> {w: 'Morphy', b: 'Black'}
+//   isRookery(name)  the engine Rookie herself runs on, under any of its names
 //   isTopEngine(name, elo)  one of the engines that are far stronger than Rookie's own
 
 import { PIECE_NAME } from '../chess/chess.js';
@@ -24,6 +25,8 @@ export function spoken(san) {
 
 const ENGINES = /^(stockfish|lc0|leela|komodo|dragon|torch|berserk|caissa|obsidian|ethereal|koivisto|rubichess|alphazero|rybka|fritz|houdini|critter|hiarcs|shredder|rookery\d*|maia\d*|crafty|sunfish|plentychess|viridithas|clover|igel|seer|minic|arasan|slowchess|fire|nemorino|wasp|gull|toga|fruit|glaurung)\b/i;
 
+export const isRookery = (name) => /^rookery(?![a-z])|^rookery-?_?bot/i.test(String(name || '').trim());
+
 const TOP_ENGINES = /^(stockfish|lc0|leela|komodo|torch|berserk|caissa|obsidian|ethereal|koivisto|rubichess|alphazero|plentychess|viridithas|clover|houdini)(?![a-z])/i;
 
 /** Whether this player is a top engine at full strength: not a "level 3", nor one held down
@@ -40,7 +43,7 @@ function sayName(name, color, headers) {
   if (!n || n === '?' || /[/&]/.test(n)) return SIDE[color];
   if (/^lichess ai/i.test(n)) return 'Stockfish';
   const words = n.split(/\s+/);
-  const bot = /^bot$/i.test(headers[`${H}Title`] || '') || /^program$/i.test(headers[`${H}Type`] || '');
+  const bot = (isRookery(n) && /bot$/i.test(words[0])) || /^bot$/i.test(headers[`${H}Title`] || '') || /^program$/i.test(headers[`${H}Type`] || '');
   if (bot || ENGINES.test(n) || (words.length > 1 && /^(v?\d+(\.\d+)*|\d+\S*)$/i.test(words[words.length - 1]))) {
     // "Stockfish 17.1" -> "Stockfish", "RookeryBot" -> "Rookery", "maia1" -> "Maia"
     const first = /^[A-Z]*[a-z]+\d*(?=[A-Z\W_]|$)|^[A-Za-z]+\d*/.exec(words[0])?.[0] ?? words[0];

@@ -48,6 +48,34 @@ export const PHRASES = {
     'A word of warning: {X} sees much further than I do. I\'ll do my best to explain what it\'s up to.',
     'I\'m a small bird, and {X} is a giant. If one of its moves looks strange to me, it probably knows something I don\'t.',
   ],
+  // Rookery, the engine Rookie runs on, loses this game.
+  ownIntro: [
+    'I\'m not proud of this one. {X} is my own engine, and this game doesn\'t end well.',
+    'Full disclosure: {X} is the engine inside my own head, and today it loses. Be gentle.',
+    'I did ask if we could show a different game. {X} is family, and {X} loses this one. But a good bird shows the losses too.',
+    'It\'s raining outside, and you\'re about to see why. {X} is one of ours, and it loses this game.',
+    'Right. Deep breath. This is one of {X}\'s games, and it\'s not one for the nest wall.',
+  ],
+  ownError: [
+    'I\'m not proud of this one.', 'That\'s my own engine, everyone. My own engine.', 'We don\'t talk about this move at home.',
+    'Could everybody look out of the window for a second?', 'I\'ll be having a quiet word with {X} later.', 'I\'d like to say that was somebody else. It was us.',
+    'My cheeks are red. You can\'t see it, because of the feathers.', 'And to think I share a brain with that.', 'Please don\'t clip this bit.',
+  ],
+  ownEnd: [
+    'I\'m not proud of this one. But we show them all on this channel.', 'It\'s fine. I\'m fine. There\'s just something in my eye.',
+    'No excuses. {X} goes back to the training nest.', 'Could we agree not to mention this to the pigeons?',
+    'That one stings. We dust off our feathers and we come back.', 'I\'d ask for a rematch, but I need a minute first.',
+  ],
+  ownSlip: [
+    'And from our side, a masterclass in letting a good position slip away.', 'We also gave a masterclass today: how to be better and still lose.',
+    'The painful part? {X} was better in this game. A masterclass in how not to finish the job.',
+  ],
+  // {n}: what the winner did well, checked in show.js.
+  masterclass: [
+    'That was a masterclass in {n} from {X}.', 'If you want a masterclass in {n}, watch {X}\'s moves again.',
+    'Credit where it\'s due: {X} just gave us a masterclass in {n}.', 'Take notes, fledglings. That was a masterclass in {n}, by {X}.',
+    'You can call that one a masterclass in {n}. Well played, {X}.',
+  ],
   noHomework: ['No homework today. I\'m the one who should be taking lessons from these two.', 'I have no advice for these two. I was taking notes the whole time.', 'I won\'t tell those two how to play chess. I\'ll just say thank you for the lesson.'],
   teaseClean: [
     'No blunders here, just two sides having a proper fight.',

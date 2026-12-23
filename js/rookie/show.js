@@ -21,12 +21,12 @@ import { pliesToMate, povWin } from '../engine/score.js';
 import { SIDE, other, joinList } from '../chess/words.js';
 import { moveLoss, rookieNotes } from './rookie.js';
 import { explainPosition } from './explain.js';
-import { MOVE, spoken, sayNames, isTopEngine } from './spoken.js';
+import { MOVE, spoken, sayNames, isTopEngine, isRookery } from './spoken.js';
 import { moveIdea, whyBad, features, resignReason, brief } from './why.js';
 import { Phrasebook } from './phrases.js';
 import { openingIdea, sidelines } from './openingTalk.js';
 
-export { MOVE, spoken, sayNames, isTopEngine };
+export { MOVE, spoken, sayNames, isTopEngine, isRookery };
 
 const GROUP = 6;            // most quiet moves between two looks at the position
 const THINK = 4000;
@@ -86,6 +86,10 @@ class Script {
     Object.assign(this, { review, game, book, names: sayNames(names, game.headers) });
     this.N = game.moves.length;
     this.strong = { w: isTopEngine(names.w, game.headers.WhiteElo), b: isTopEngine(names.b, game.headers.BlackElo) };
+    this.won = this.winner();
+    const ours = { w: isRookery(names.w), b: isRookery(names.b) }, lost = this.won && other(this.won);
+    this.own = lost && ours[lost] && !ours[this.won] ? lost : null;      // the side Rookery lost with
+    this.ownErrors = 0;
     this.beats = [];
     this.chapters = [];
     this.said = { side: null, level: 0 };     // the standing Rookie last told the viewer
@@ -107,9 +111,21 @@ class Script {
     return this.book.pick(key, { ...(c && { X: this.who(c), Y: this.who(other(c)) }), ...vars });
   }
 
+  /** Who won: by the result, or by checkmate on the board; null for a draw or an unfinished game. */
+  winner() {
+    const { result, moves } = this.game;
+    return { '1-0': 'w', '0-1': 'b' }[result] ?? (moves[this.N - 1].san.endsWith('#') ? moves[this.N - 1].color : null);
+  }
+
   /** The same about an error `m`. A top engine's odd move gets a humble line, unless it walks into a mate. */
   react(key, m, vars) {
     return this.pick(this.doubts(m) ? `${key}Strong` : key, m.color, vars);
+  }
+
+  /** Her reaction to a big error. When Rookery loses, its errors are a family matter, every other time. */
+  gasp(m) {
+    const family = m.color === this.own && this.ownErrors++ % 2 === 0;
+    return family ? this.pick('ownError', m.color) : this.react(m.classification, m);
   }
 
   /** Whether Rookie should doubt her own judgement of the error `m`. */
@@ -151,6 +167,7 @@ class Script {
       event && !/casual|rated|live chess|game/i.test(event) ? `The event: ${event}.` : '',
       this.teaser(),
     ], { mood: 'great' });
+    if (this.own) this.beat(0, [this.pick('ownIntro', this.own)], { mood: 'mistake' });
     const { w, b } = this.strong;
     if (w || b) this.beat(0, [this.pick(w && b ? 'strongBoth' : 'strongOne', w ? 'w' : 'b')]);
   }
@@ -166,7 +183,7 @@ class Script {
   outro() {
     const { review, game, N } = this;
     const end = new Board(game.moves[N - 1].fenAfter).outcome();
-    const win = { '1-0': 'w', '0-1': 'b' }[game.result];
+    const win = this.won;
     const how = String(game.headers.Termination || '');
     let result;
     if (end?.reason === 'checkmate') result = '';
@@ -189,7 +206,10 @@ class Script {
     this.beat(N, [
       result,
       N > 1 ? `${this.pick('accuracy')} ${this.who('w')}: ${acc(w)} percent. ${this.who('b')}: ${acc(b)} percent.${this.strong.w || this.strong.b ? ' By my count, anyway.' : ''}` : '',
-    ], { mood: win ? 'brilliant' : 'great' });
+    ], { mood: this.own ? 'mistake' : win ? 'brilliant' : 'great' });
+    const skill = this.skill();
+    if (skill) this.beat(N, [this.pick('masterclass', win, { n: skill })], { mood: 'great' });
+    if (this.own) this.beat(N, [this.threwAway() ? this.pick('ownSlip', this.own) : '', this.pick('ownEnd', this.own)], { mood: 'mistake' });
     if (shine) {
       const m = review.moves[shine.ply - 1];
       this.beat(shine.ply, [`${this.pick('favourite')} ${cap(brief(m.san))}, by ${this.who(m.color)}.`, this.pick('wall')],
@@ -198,7 +218,38 @@ class Script {
     this.beat(N, [
       ...(this.strong.w && this.strong.b ? [this.pick('noHomework')] : [tips[0] ? this.pick('learn') : '', ...tips.slice(0, 3)]),
       this.pick('bye'), this.pick('signoff'),
-    ], { mood: 'brilliant' });
+    ], { mood: this.own ? 'great' : 'brilliant' });
+  }
+
+  /** How sure the winner was of the game after each ply, in percent. */
+  winnerGraph() { return this.review.graph.map((w) => povWin(w, this.won)); }
+
+  /** Whether the loser was clearly better at some point, by Rookie's count. */
+  threwAway() { return Math.min(...this.winnerGraph()) <= 25; }
+
+  /** What the winner gave a masterclass in, or null when it wasn't one: a clean win, and the
+   *  first of these that is true of the game. */
+  skill() {
+    const { review, game, N, won } = this;
+    if (!won || N < 16) return null;
+    const mine = review.moves.filter((m) => m.color === won), theirs = review.moves.filter((m) => m.color !== won);
+    const count = (list, ...cls) => list.filter((m) => cls.includes(m.classification)).length;
+    const graph = this.winnerGraph(), mated = game.moves[N - 1].san.endsWith('#');
+    if (!mated && graph[N] < 80) return null;                // won on time, or by a disconnection
+    if (count(mine, 'blunder') || review.players[won].accuracy < 80) return null;
+    const gift = mine.find((m) => m.classification === 'brilliant' && m.facts?.sac?.piece);
+    if (gift) return `giving up a ${gift.facts.sac.piece} at exactly the right moment`;
+    if (this.threwAway()) return 'never giving up';
+    const end = game.moves.findIndex((m, i) => gamePhase(m.fenBefore, i + 1) === 'endgame');
+    if (mated && end < 0) return 'attacking the king';
+    if (end >= 0 && graph[end] >= 35 && graph[end] <= 65) return 'playing the endgame';
+    if (count(theirs, 'blunder', 'mistake', 'miss') >= 2) return 'punishing mistakes';
+    // Never let go: at no point did much of what had been won get lost again.
+    let best = 0;
+    const steady = graph.every((p) => { best = Math.max(best, p); return best - p < 10; });
+    if (steady && N >= 60) return 'patience';
+    if (!count(mine, 'mistake', 'miss', 'inaccuracy')) return 'keeping it clean';
+    return null;
   }
 
   // ---------------------------------------------------------------- the moves
@@ -473,7 +524,7 @@ class Script {
     const [a, b] = [m.winBefore, m.winAfter].map((w) => Math.round(povWin(w, m.color)));
     const after = [!showBest && m.bestSan ? better() : '', loss >= 25 ? this.pick('drop', m.color, { a, b }) : news];
     this.beat(at, [reply, big ? `${does(X, m.san)}.` : `${does(X, m.san)}, ${this.react(m.classification === 'miss' ? 'missTail' : 'mistakeTail', m)}.`,
-      big ? this.react(m.classification, m) : '', ...why, ...(line ? [] : after)], { plies: 1 });
+      big ? this.gasp(m) : '', ...why, ...(line ? [] : after)], { plies: 1 });
     if (line) {
       this.beat(m.ply, line.say, { line });
       this.beat(m.ply, after);
@@ -622,13 +673,14 @@ class Script {
     }
     this.quiet(from, N);
     this.outro();
-    return { title: this.title(), beats: this.beats, chapters: this.chapters };
+    return { title: this.title(), beats: this.beats, chapters: this.chapters, gloomy: !!this.own };
   }
 
   /** The video's title. Always true, if a little loud. */
   title() {
     const { moves } = this.review;
     const X = (m) => this.who(m.color).toUpperCase();
+    if (this.own) return `${this.who(this.won)} beats my own engine (I'm FINE)`;
     const stunner = moves.filter((m) => m.classification === 'brilliant').sort((a, b) => povWin(b.winAfter, b.color) - povWin(a.winAfter, a.color))[0];
     if (stunner) return stunner.facts?.sac?.piece ? `${X(stunner)} gives up the ${stunner.facts.sac.piece.toUpperCase()}?! (it works)` : `${X(stunner)} finds a STUNNER`;
     const worst = moves.filter((m) => m.classification === 'blunder' && !this.doubts(m)).sort((a, b) => moveLoss(b) - moveLoss(a))[0];

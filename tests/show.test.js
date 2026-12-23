@@ -3,7 +3,7 @@ import { Board } from '../js/chess/chess.js';
 import { parsePgn } from '../js/chess/pgn.js';
 import { bookReady } from '../js/review/openings.js';
 import { reviewGame } from '../js/review/analysis.js';
-import { buildShow as build, canShow, spoken, sayNames, isTopEngine, MOVE } from '../js/rookie/show.js';
+import { buildShow as build, canShow, spoken, sayNames, isTopEngine, isRookery, MOVE } from '../js/rookie/show.js';
 import { PHRASES, Phrasebook, seeded } from '../js/rookie/phrases.js';
 import { openingIdea, sidelines } from '../js/rookie/openingTalk.js';
 import { features, moveIdea, whyBad, resignReason } from '../js/rookie/why.js';
@@ -66,6 +66,7 @@ test('show: moves and names as they are said', () => {
   assertDeepEqual(sayNames({ w: 'Carlsen, Magnus', b: 'bird_99' }), { w: 'Carlsen', b: 'Black' });
   assertDeepEqual(sayNames({ w: 'Stockfish 17.1', b: 'Rookery2 v0.4' }), { w: 'Stockfish', b: 'Rookery2' });
   assertDeepEqual(sayNames({ w: 'RookeryBot', b: 'maia1' }, { WhiteTitle: 'BOT', BlackTitle: 'BOT' }), { w: 'Rookery', b: 'Maia' });
+  assertDeepEqual(sayNames({ w: 'RookeryBot', b: 'Ann Lee' }), { w: 'Rookery', b: 'Lee' });
   assertDeepEqual(sayNames({ w: 'Trickyfish', b: 'Philidor' }, { Site: 'Chess.com' }), { w: 'White', b: 'Black' });
   assertDeepEqual(sayNames({ w: 'Philidor', b: 'NN' }), { w: 'Philidor', b: 'Black' });
   assertDeepEqual(sayNames({ w: 'Jo Lee', b: 'Al Lee' }), { w: 'White', b: 'Black' });
@@ -160,6 +161,30 @@ test('show: humble about top engines, and only about them', () => {
   const one = said('Stockfish 19', 'Rookery2');
   assert(strong.test(one) && !/(of|,) Stockfish's \d+ errors|Stockfish (misses|made)/.test(one), one);
   assert(!strong.test(said('Ann', 'Rookery2')));
+});
+
+test('show: when Rookery loses, and masterclasses', () => {
+  assert(['Rookery', 'RookeryBot', 'Rookery2 v0.4', 'rookery_bot'].every(isRookery) && !['Rookeryfan', 'Rook', 'Stockfish', undefined].some(isRookery));
+  const show = (result, cp, w, b, seed = 7) => {
+    const { game, review } = reviewed(LONG.replaceAll('1/2-1/2', result), cp);
+    const made = buildShow(review, game, { w, b }, { seed });
+    checkShow(made, { ...game, headers: { ...game.headers, White: w } });
+    return { ...made, said: made.beats.map((x) => x.text.join(' ')).join(' ') };
+  };
+  const family = new RegExp(['ownIntro', 'ownEnd'].map((k) => PHRASES[k].map((p) => p.replace(/\{X\}/g, 'Rookery').replace(/[.?]/g, '\\$&')).join('|')).join('|'));
+  const down = (i) => 20 - i * 25, up = (i) => 20 + i * 25;
+  const lost = show('0-1', down, 'RookeryBot', 'Ann Lee');
+  assert(lost.gloomy && family.test(lost.said) && lost.title.includes('Lee'), lost.said);
+  for (const [r, cp, w, b] of [['1-0', up, 'RookeryBot', 'Ann Lee'], ['1/2-1/2', () => 20, 'RookeryBot', 'Ann Lee'], ['1-0', up, 'RookeryBot', 'Rookery2'], ['0-1', down, 'Ann Lee', 'Bo Berg']]) {
+    const other = show(r, cp, w, b);
+    assert(!other.gloomy && !family.test(other.said), `${w} ${r} ${b}`);
+  }
+  const oops = show('0-1', (i) => (i < 21 ? 20 : -900), 'RookeryBot', 'Ann Lee');
+  assert(PHRASES.ownError.some((p) => oops.said.includes(p.replace('{X}', 'Rookery'))), oops.said);
+  assert(/masterclass in/.test(lost.said + oops.said), 'a clean win');
+  // Only a clean win is a masterclass: not a win on time from a level position, nor a draw.
+  assert(!/masterclass/.test(show('1-0', () => 20, 'Ann Lee', 'Bo Berg').said));
+  assert(!/masterclass/.test(show('1/2-1/2', up, 'Ann Lee', 'Bo Berg').said));
 });
 
 test('phrases: every line of a kind is used before one comes back', () => {

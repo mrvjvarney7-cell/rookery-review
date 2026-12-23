@@ -211,6 +211,8 @@ export function studioSvg() {
   }).join('');
   const stars = [[8, 10], [20, 30], [34, 8], [46, 24], [15, 44], [58, 40], [40, 42]]
     .map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 0.8 : 1.3}" fill="#fff" class="tv-star" style="animation-delay:${i * 0.5}s"/>`).join('');
+  // rain for a gloomy show: drops repeat every 18 down, so the fall has no seam
+  const rain = Array.from({ length: 44 }, (_, i) => `M${(i * 13) % 70} ${Math.floor(i / 11) * 18 - 18 + ((i * 7) % 18)}l-1.5 6`).join('');
   return `<svg class="tv-set" viewBox="0 0 400 225" aria-hidden="true">`
     + `<defs><radialGradient id="tvGlow" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#65478f"/><stop offset="1" stop-color="#231839"/></radialGradient>`
     + `<linearGradient id="tvNight" x2="0" y2="1"><stop offset="0" stop-color="#0e1636"/><stop offset="1" stop-color="#33467f"/></linearGradient>`
@@ -230,7 +232,7 @@ export function studioSvg() {
     + `<text x="329" y="45.5" text-anchor="middle" font-size="21" font-weight="800" fill="#ffd6ea" textLength="98" lengthAdjust="spacingAndGlyphs">RookieTV</text></g>`
     // window: night sky, moon, a branch with a sleeping neighbour
     + at(316, 68, `<rect x="-4" y="-4" width="76" height="62" rx="3" fill="#a56b35"/><g clip-path="url(#tvPane)"><rect width="68" height="54" fill="url(#tvNight)"/>${stars}`
-      + `<path d="M54 8a9 9 0 1 0 6 15a10 10 0 0 1-6-15z" fill="#fff3c4"/><path d="M-2 50q30-8 46-3" stroke="#1b1426" stroke-width="3.5" fill="none"/>`
+      + `<path d="M54 8a9 9 0 1 0 6 15a10 10 0 0 1-6-15z" fill="#fff3c4"/><g class="tv-gloom"><rect width="68" height="54" fill="#1a2136" opacity=".72"/><path class="tv-rain" d="${rain}" stroke="#a9c4ee" stroke-width="1" stroke-linecap="round"/></g><path d="M-2 50q30-8 46-3" stroke="#1b1426" stroke-width="3.5" fill="none"/>`
       + `<path d="M18 45c0-8 11-9 13-2l5 4-7-.5q-6 3-11-1.5z" fill="#1b1426"/></g><path d="M34 0v54M0 27h68" stroke="#a56b35" stroke-width="2.5"/><rect x="-6" y="57" width="80" height="4" rx="1.5" fill="#c08345"/>`)
     // poster
     + at(270, 66, '<rect width="34" height="44" rx="1.5" fill="#f4e7c8"/><rect x="2.5" y="2.5" width="29" height="39" fill="none" stroke="#c0504f"/>'
