@@ -23,6 +23,7 @@ import { renderSummary } from './summaryView.js';
 import { sideOf, markPicked, pickSite } from './gamesView.js';
 import { $, toast, errMsg, showUnderBoard } from './dom.js';
 
+const SAMPLE_DEPTH = 14;           // the demo should start soon
 export const SAMPLE_PGN = `[Event "Casual game"]
 [Site "Paris, Opera House"]
 [Date "1858.11.02"]
@@ -41,7 +42,7 @@ export function showView(v) {
   $('runView').hidden = v !== 'run';
   $('tvView').hidden = v !== 'tv';
   $('tvFoot').hidden = v !== 'tv';
-  $('startFoot').hidden = v !== 'start';
+  $('panelFoot').hidden = v === 'start';
   $('navFoot').hidden = v !== 'run';
   $('btnNew').hidden = v === 'start';
   $('btnNew').textContent = S.play ? 'New game' : 'New review';
@@ -88,22 +89,22 @@ export function clearGame() {
   Object.assign(S, initialGameState(), { live: null });
 }
 
-/** Read the PGN box (the sample game if it is empty) and run the review, then show it (or,
- *  with `tv`, RookieTV's show). */
-export async function startReview({ tv = false } = {}) {
+/** Review the game in the PGN box (or the `sample`), then show it (or, with `tv`, RookieTV's show). */
+export async function startReview({ tv = false, sample = false } = {}) {
   if (S.running) return;
-  if (!$('pgnInput').value.trim()) loadSample();
-  const text = $('pgnInput').value.trim();
+  const text = sample ? SAMPLE_PGN : $('pgnInput').value.trim();
+  if (!text) { $('pgnInput').focus(); return; }
   let game;
   try { game = parsePgn(text); } catch (e) { toast(`Couldn't read that PGN: ${errMsg(e)}`); return; }
-  const depth = parseInt($('depthSelect').value, 10) || 18;
+  const chosen = parseInt($('depthSelect').value, 10) || 18;
+  const depth = sample ? Math.min(chosen, SAMPLE_DEPTH) : chosen;
 
   clearGame();
   S.game = game;
   S.depth = depth;
   S.evals = new Array(game.moves.length + 1).fill(null);
   const side = S.loadedUser && sideOf({ white: game.headers.White, black: game.headers.Black }, S.loadedUser);
-  if (side) { S.orientation = side; stage.board.setOrientation(side); }
+  if (side || sample) { S.orientation = side || 'white'; stage.board.setOrientation(S.orientation); }
 
   const ctrl = new AbortController();
   S.reviewCtrl = ctrl;
@@ -188,7 +189,6 @@ function finishReview() {
 export function resetToStart() {
   if (S.reviewCtrl) { S.reviewCtrl.abort(); S.reviewCtrl = null; engines.disband(); setRunning(false); }
   clearGame();
-  if ($('pgnInput').value === SAMPLE_PGN) $('pgnInput').value = '';
   showView('start');
   stage.graph.setData([]);
   stage.graph.setMarkers([]);
@@ -203,12 +203,11 @@ export function cancelReview() {
   toast('Review cancelled.', 'info');
 }
 
-/** The start buttons say what they will do: review the game in the box, or the sample. */
+/** The buttons for the game in the PGN box appear once there is one. */
 export function renderStartButtons() {
-  const own = !!$('pgnInput').value.trim();
-  $('startBtn').textContent = own ? 'Review this game' : 'Try a sample game';
-  $('startTvBtn').textContent = own ? 'Watch on RookieTV' : 'Watch a sample show';
-  $('clearLink').hidden = !own;
+  const empty = !$('pgnInput').value.trim();
+  $('pasteActs').hidden = empty;
+  $('clearLink').hidden = empty;
 }
 
 /** Before a review: show the pasted game's start position and players. */
@@ -216,7 +215,7 @@ export function previewInput() {
   if (S.game) return;
   const text = $('pgnInput').value.trim();
   renderStartButtons();
-  keepSession({ pgn: text === SAMPLE_PGN ? '' : text });
+  keepSession({ pgn: text });
   S.preview = null;
   if (text) {
     try { S.preview = parsePgn(text); } catch { /* incomplete while typing */ }
@@ -243,19 +242,11 @@ export function pickGame(i) {
   startReview();
 }
 
-function loadSample() {
-  $('pgnInput').value = SAMPLE_PGN;
-  markPicked(-1);
-  S.orientation = 'white';
-  stage.board.setOrientation('white');
-  previewInput();
-}
-
 /** Put back what this tab had on the start screen before a refresh. The username's games are
  *  not asked for again until the visitor presses the button. */
 function restoreSession() {
   const { pgn, user, site, depth } = getSession();
-  if (pgn) $('pgnInput').value = pgn;
+  if (pgn) { $('pgnInput').value = pgn; $('moreWays').open = true; }
   if (user) { $('userInput').value = user; S.loadedUser = user; }
   if (site) pickSite(site);
   if ([...$('depthSelect').options].some((o) => o.value === depth)) $('depthSelect').value = depth;

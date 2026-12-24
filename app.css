@@ -72,7 +72,9 @@ a { color: var(--accent-hi); }
 .brand-logo { display: flex; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .3)); }
 .brand-name { font-size: 19px; font-weight: 600; letter-spacing: -.2px; }
 .brand-name b { color: var(--accent); font-weight: 800; }
+.brand-tag:hover { color: var(--text); }
 .brand-tag {
+  text-decoration: none;
   font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px;
   color: var(--text-2); background: rgba(255, 255, 255, .07); border-radius: 4px; padding: 3px 7px;
 }
@@ -340,8 +342,16 @@ a { color: var(--accent-hi); }
   padding: 7px 14px 9px;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
 }
-#startFoot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#startFoot .btn-big, .depth-row { grid-column: 1 / -1; }
+.btn-demo { width: 100%; padding: 11px 14px 13px; font-size: 15px; gap: 9px; }
+.btn-demo svg { flex: none; color: var(--accent); }
+.btn-demo span { text-align: left; }
+.btn-demo small { display: block; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.more-ways > summary { cursor: pointer; color: var(--accent-hi); font-weight: 600; font-size: 13.5px; }
+.more-ways > :not(summary) { margin-top: 12px; }
+.more-ways .btn-play { width: 100%; }
+.start-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.start-acts[hidden] { display: none; }
+.start-acts button { font-size: 14.5px; padding-inline: 8px; }
 .depth-row { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .depth-row select { flex: 1; min-width: 0; padding: 6px 8px; color: var(--text); }
 .btn-play { font-size: 14px; }
@@ -424,7 +434,7 @@ select option { background: #1d1a25; }
 .site-pick input:focus-visible + span { outline: 3px solid #8fd0ff; }
 .user-row { display: flex; gap: 8px; }
 .user-row input { flex: 1; min-width: 0; padding: 7px 10px; }
-.user-row .btn-secondary { min-width: 126px; }
+.user-row .btn-primary { min-width: 126px; font-size: 14px; padding: 7px 12px 10px; }
 .form-note { margin: 0; font-size: 12.5px; color: var(--text-2); }
 .games-list { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; scrollbar-width: thin; }
 .games-list:empty { display: none; }
@@ -686,9 +696,7 @@ select option { background: #1d1a25; }
   .panel-foot { position: sticky; bottom: 0; z-index: 20; border-radius: 0 0 var(--radius) var(--radius); box-shadow: 0 -6px 16px rgba(0, 0, 0, .35); }
   /* The start screen leads with what to do; the empty board waits below. */
   .at-start .panel { order: -1; }
-  .at-start .panel-foot { position: static; box-shadow: none; }
   .at-start textarea { min-height: 52px; }
-  .at-start .depth-row { order: 1; }
   /* Browsers on phones zoom in on a field whose text is smaller than this. */
   textarea, input[type="text"], select { font-size: 16px; }
   .topbar { padding: 0 12px; }

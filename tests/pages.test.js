@@ -6,7 +6,7 @@ import { CLASS_LABELS, CLASS_COLORS, icon } from '../js/look/icons.js';
 import { SESSION_KEY } from '../js/ui/session.js';
 import { CLASSES, CLASS_PHRASE, SUMMARY_CLASSES, CLASS_MEANING } from '../js/review/classes.js';
 
-const PAGES = ['index.html', 'credits.html', 'privacy.html', 'terms.html'];
+const PAGES = ['index.html', 'credits.html', 'privacy.html', 'terms.html', 'engine.html'];
 const load = async (page) => new DOMParser().parseFromString(
   await (await fetch(new URL(`../${page}`, import.meta.url), { cache: 'reload' })).text(), 'text/html');
 

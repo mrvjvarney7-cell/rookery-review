@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rookery Review · Free chess game review</title>
-<meta name="description" content="See where your chess game was won and lost, then retry your mistakes. Free, no account, for Chess.com and Lichess games. Runs in your browser.">
+<meta name="description" content="Turn your chess games into a narrated show: Rookie plays them on the board and explains the big moments out loud. Then retry your mistakes. Free, no account, for Chess.com and Lichess games.">
+<link rel="canonical" href="https://mrvjvarney7-cell.github.io/rookery-review/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Rookery Review">
 <meta property="og:title" content="Rookery Review: free chess game review">
-<meta property="og:description" content="See where your game was won and lost, then retry your mistakes. No account needed.">
+<meta property="og:description" content="Watch your own game as a narrated show, see where it was won and lost, then retry your mistakes. No account needed.">
 <meta property="og:url" content="https://mrvjvarney7-cell.github.io/rookery-review/">
 <meta property="og:image" content="https://mrvjvarney7-cell.github.io/rookery-review/preview.png">
 <meta property="og:image:width" content="1200">
@@ -25,7 +26,7 @@
     <span class="brand-logo" id="brandLogo"></span>
     <span class="brand-name">Rookery <b>Review</b></span>
   </a>
-  <span class="brand-tag">Powered by <span data-engine-name>Rookery2</span></span>
+  <a class="brand-tag" href="engine.html">Powered by <span data-engine-name>Rookery2</span></a>
   <span class="topbar-spacer"></span>
   <button type="button" class="sound-btn" id="soundBtn" title="Move sounds on (M)" aria-label="Move sounds" aria-pressed="true">
     <svg class="snd-on" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.8a7.5 7.5 0 0 1 0 10.4"/></svg>
@@ -64,7 +65,7 @@
       <section class="view" id="startView">
         <div class="coach">
           <div class="coach-id" title="Rookie, your coach"><div class="coach-avatar" data-avatar></div><span class="coach-name">Rookie</span></div>
-          <div class="bubble"><p>Hi, I'm <b>Rookie</b>! Enter your username, pick a game, and I'll show you where it was won and lost. Free, no account needed.</p></div>
+          <div class="bubble"><p>Hi, I'm <b>Rookie</b>! Pick one of your games and I'll make it into a show: I play it on the board and talk you through it out loud, with the big moments, the blunders and what you should have played.</p></div>
         </div>
 
         <div class="card">
@@ -77,21 +78,40 @@
             </fieldset>
             <div class="user-row">
               <input id="userInput" type="text" placeholder="Username" autocomplete="off" autocapitalize="none" spellcheck="false">
-              <button type="submit" class="btn-secondary" id="loadGamesBtn">Find my games</button>
+              <button type="submit" class="btn-primary" id="loadGamesBtn">Find my games</button>
             </div>
           </form>
           <div class="games-list" id="gamesList" aria-live="polite"></div>
-          <p class="form-note">Your browser asks that site directly for the public games. The username never reaches us. <a href="privacy.html">Privacy</a></p>
+          <p class="form-note">Your browser asks that site directly for the public games. The username never reaches us. Free, no account needed. <a href="privacy.html">Privacy</a></p>
         </div>
 
-        <div class="field">
-          <div class="field-head">
-            <label for="pgnInput">Or paste a game</label>
-            <button type="button" class="link muted" id="clearLink" hidden>Clear</button>
+        <button type="button" class="btn-secondary btn-demo" id="demoBtn" title="A short, famous game, presented by Rookie"><span>Watch a sample show</span></button>
+
+        <details class="more-ways" id="moreWays">
+          <summary>More ways to start</summary>
+          <div class="field">
+            <div class="field-head">
+              <label for="pgnInput">Paste a game</label>
+              <button type="button" class="link muted" id="clearLink" hidden>Clear</button>
+            </div>
+            <textarea id="pgnInput" spellcheck="false" autocomplete="off" aria-describedby="pgnHint" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 …"></textarea>
+            <p class="form-note" id="pgnHint">Paste the PGN, the game as text, from your chess site's share or download menu. A FEN position works too.</p>
           </div>
-          <textarea id="pgnInput" spellcheck="false" autocomplete="off" aria-describedby="pgnHint" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 …"></textarea>
-          <p class="form-note" id="pgnHint">Paste the PGN, the game as text, from your chess site's share or download menu. A FEN position works too.</p>
-        </div>
+          <div class="start-acts" id="pasteActs" hidden>
+            <button type="button" class="btn-primary" id="startTvBtn" title="Sit back while Rookie talks you through the whole game">Watch on RookieTV</button>
+            <button type="button" class="btn-secondary" id="startBtn">Review this game</button>
+          </div>
+          <button type="button" class="btn-secondary btn-play" id="playBtn" title="Make the moves yourself, starting from the FEN above if there is one">Play moves yourself</button>
+          <label class="depth-row">
+            <span>Analysis</span>
+            <select id="depthSelect">
+              <option value="10">Quick (depth 10)</option>
+              <option value="14">Fast (depth 14)</option>
+              <option value="18" selected>Standard (depth 18)</option>
+              <option value="22">Deep (depth 22), slowest</option>
+            </select>
+          </label>
+        </details>
       </section>
 
       <!-- ============ review view ============ -->
@@ -123,8 +143,8 @@
 
         <div class="pane" id="paneSummary" role="tabpanel" aria-labelledby="tabSummary">
           <div class="retry-start" id="retryStart"></div>
+          <button type="button" class="btn-secondary btn-demo" id="tvBtn"><span>Watch on RookieTV<small>Rookie presents the whole game, out loud</small></span></button>
           <div class="acc-cards" id="accCards"></div>
-          <button type="button" class="btn-secondary" id="tvBtn" title="Sit back while Rookie talks you through the whole game">Watch on RookieTV</button>
           <div class="rookie-notes" id="rookieNotes"></div>
           <div class="card clock-card" id="clockCard"></div>
           <button type="button" class="btn-secondary" id="reviewMovesBtn">Go through the moves</button>
@@ -162,21 +182,7 @@
       </section>
     </div>
 
-    <div class="panel-foot">
-      <div id="startFoot">
-        <label class="depth-row">
-          <span>Analysis</span>
-          <select id="depthSelect">
-            <option value="10">Quick (depth 10)</option>
-            <option value="14">Fast (depth 14)</option>
-            <option value="18" selected>Standard (depth 18)</option>
-            <option value="22">Deep (depth 22), slowest</option>
-          </select>
-        </label>
-        <button type="button" class="btn-primary btn-big" id="startBtn">Try a sample game</button>
-        <button type="button" class="btn-secondary btn-play" id="startTvBtn" title="Sit back while Rookie talks you through the whole game">Watch a sample show</button>
-        <button type="button" class="btn-secondary btn-play" id="playBtn" title="Make the moves yourself, starting from the FEN above if there is one">Play moves yourself</button>
-      </div>
+    <div class="panel-foot" id="panelFoot">
       <div class="nav-row" id="tvFoot" hidden>
         <button type="button" class="nav-btn" id="tvBack" aria-label="Back a bit" title="Back a bit (←)"></button>
         <button type="button" class="nav-btn wide" id="tvPlay" aria-label="Pause"></button>
@@ -199,7 +205,7 @@
 </main>
 
 <footer class="site-foot">
-  Powered by <a href="https://lichess.org/@/Rookery2" target="_blank" rel="noopener" data-engine-name>Rookery2</a>.
+  Powered by <a href="engine.html" data-engine-name>Rookery2</a>, a chess engine written from scratch and rated about 2880 in blitz on Lichess.
   Analysis runs in your browser. Not affiliated with Chess.com or Lichess.
   <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="credits.html">Credits</a>
 </footer>

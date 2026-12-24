@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The engine · Rookery Review</title>
+<meta name="description" content="Rookery2 is the chess engine behind Rookery Review: written from scratch, with its own neural network, and rated about 2880 in blitz on Lichess.">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<main>
+  <h1>Rookery2, the engine</h1>
+  <p><a href="./">&larr; Back to Rookery Review</a></p>
+
+  <h2>What it is</h2>
+  <p>Rookery2 is this site's own chess engine. It is written from scratch in Rust: not a copy or a version of Stockfish or any
+  other engine. It judges positions with a neural network trained only on games the engine played against itself.</p>
+
+  <h2>How strong it is</h2>
+  <p>It plays on Lichess as <a href="https://lichess.org/@/Rookery2">Rookery2</a>, a bot account. In December 2026 its rating
+  there was about 2880 in blitz (82 games) and 2870 in bullet (66 games). Its profile shows the latest numbers and every game.
+  A Lichess rating can't be compared directly with a Chess.com or FIDE rating.</p>
+  <p>On this site the same engine runs inside your browser. That is slower than on the computer it plays Lichess from, and it
+  looks at each position to a fixed depth: 18 half-moves unless you choose another. Lines with checks and captures are followed further.</p>
+
+  <h2>Why not Stockfish?</h2>
+  <p>Stockfish is stronger, and if the two disagree about a position, trust Stockfish. Rookery2 is here because it is our own
+  work. It is there to find what decided a game between people, such as a lost piece, a missed tactic or a mate, more than to
+  settle a close call between two good moves.</p>
+
+  <h2>When it can be wrong</h2>
+  <p>Fortresses, long endgames and deep sacrifices are hard for it at these depths. Sacrifices it first marks as errors get a
+  second, deeper look. For more certainty, choose Deep under "More ways to start", or check the position with another engine.</p>
+  <nav aria-label="Site"><a href="./">Rookery Review</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="credits.html">Credits</a> · <a href="engine.html">The engine</a></nav>
+</main>
+</body>
+</html>

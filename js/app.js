@@ -53,6 +53,7 @@ function drawIcons() {
   $('headIcon').innerHTML = icon('best', 22);
   $('favicon').href = svgUrl(logoSvg(32));
   for (const el of document.querySelectorAll('[data-avatar]')) el.innerHTML = coachSvg(52);
+  for (const id of ['demoBtn', 'tvBtn']) $(id).insertAdjacentHTML('afterbegin', uiIcon('play', 18));
   for (const el of document.querySelectorAll('[data-engine-name]')) el.textContent = ENGINE_NAME;
   for (const [id, name, size] of [['btnFirst', 'first'], ['btnPrev', 'prev', 26], ['btnNext', 'next', 26], ['btnLast', 'last'],
     ['btnFlip', 'flip'], ['btnBest', 'arrow'], ['btnLines', 'lines'],
@@ -70,6 +71,7 @@ function onClick(id, selector, handler) {
 function bindStartScreen() {
   $('startBtn').addEventListener('click', () => startReview());
   $('startTvBtn').addEventListener('click', () => startReview({ tv: true }));
+  $('demoBtn').addEventListener('click', () => startReview({ tv: true, sample: true }));
   $('playBtn').addEventListener('click', startPlay);
   $('cancelBtn').addEventListener('click', cancelReview);
   $('btnNew').addEventListener('click', resetToStart);
