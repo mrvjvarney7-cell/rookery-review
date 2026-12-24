@@ -13,14 +13,15 @@ each one is classified as you go.
 "Watch on RookieTV" turns the review into a show: Rookie talks through the whole game while
 the board plays along, each move made as she says it, with captions and the browser's own
 speech (on-device voices unless you pick an online one) or Alice, a natural voice that runs on
-the graphics card after a 185 MB download. She covers the
+the graphics card after a 185 MB download (about 165 MB of it is kept; she needs WebGPU and is not offered on phones). She covers the
 opening and its sidelines, both sides' plans, why each mistake was one, and what-ifs.
 
 It is a static site: no server, no build step.
 
 The start screen has one field (a username) and one demo (a sample show); pasting a game, playing
 moves and the analysis depth are under "More ways to start". `engine.html` says what Rookery2 is and how
-strong: update its Lichess rating there and in the footer of `index.html` now and then.
+strong: update its Lichess rating there and in the footer of `index.html` now and then,
+and measure its comparison with Stockfish again after an engine upgrade.
 
 On a phone the board stays pinned above Rookie's comment while you step through the moves. The
 game, username and depth survive a refresh, in that tab only.

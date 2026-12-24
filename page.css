@@ -7,6 +7,7 @@ table { width: 100%; border-collapse: collapse; background: #1d1a25; border-radi
 th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #ffffff14; vertical-align: middle; }
 th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #ffffffb3; }
 td img { width: 34px; height: 34px; vertical-align: middle; }
+tbody th { font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 600; width: 46%; }
 td:first-child { background: linear-gradient(90deg, #efe6d8 50%, #8c7096 50%); width: 76px; text-align: center; }
 code { color: #ffffff99; font-size: 12.5px; }
 li { color: #ffffffb3; margin: 4px 0; }

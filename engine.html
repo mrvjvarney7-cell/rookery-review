@@ -23,6 +23,26 @@
   <p>On this site the same engine runs inside your browser. That is slower than on the computer it plays Lichess from, and it
   looks at each position to a fixed depth: 18 half-moves unless you choose another. Lines with checks and captures are followed further.</p>
 
+  <h2 id="check">How it compares with Stockfish</h2>
+  <p>In December 2026 we had Rookery2 review 20 public Lichess games on the Standard setting, by players rated from about 750
+  to 2100, and Stockfish 18 judge the same positions, searching a million positions for each. Opening theory and forced moves
+  are left out of the first two rows, and opening theory out of the others.</p>
+  <table>
+    <tbody>
+      <tr><th scope="row">Same best move</th><td>735 of 1,125 positions (65%)</td></tr>
+      <tr><th scope="row">Rookery2's choice as good, or nearly</th><td>1,112 of 1,125 (99%): by Stockfish's count it gave up less than 5% of the winning chances</td></tr>
+      <tr><th scope="row">Stockfish's blunders that Rookery2 marked as errors</th><td>42 of 42, and 40 of them as blunders</td></tr>
+      <tr><th scope="row">Rookery2's blunders that Stockfish marked as errors</th><td>57 of 57, and 40 of them as blunders</td></tr>
+      <tr><th scope="row">All of Stockfish's errors, from inaccuracy up, that Rookery2 marked too</th><td>217 of 245 (89%)</td></tr>
+      <tr><th scope="row">All of Rookery2's errors that Stockfish marked too</th><td>217 of 266 (82%)</td></tr>
+      <tr><th scope="row">Exactly the same label</th><td>710 of 1,154 moves (62%)</td></tr>
+    </tbody>
+  </table>
+  <p>So: when it says blunder, something did go wrong. An inaccuracy is often a close call, and Rookery2 is a little
+  stricter than Stockfish. Neighbouring labels, such as Top move and Strong, often swap. Half the accuracy scores
+  were within about 3 points of each other and the furthest were 12 apart, so don't read much into small differences. Both engines' labels came from this site's own
+  rules, without the second look described below. Twenty games is a small test.</p>
+
   <h2>Why not Stockfish?</h2>
   <p>Stockfish is stronger, and if the two disagree about a position, trust Stockfish. Rookery2 is here because it is our own
   work. It is there to find what decided a game between people, such as a lost piece, a missed tactic or a mate, more than to
@@ -31,6 +51,15 @@
   <h2>When it can be wrong</h2>
   <p>Fortresses, long endgames and deep sacrifices are hard for it at these depths. Sacrifices it first marks as errors get a
   second, deeper look. For more certainty, choose Deep under "More ways to start", or check the position with another engine.</p>
+
+  <h2>Who is who</h2>
+  <ul>
+    <li><b>Rookery Review</b> is this site.</li>
+    <li><b>Rookery2</b> is the engine that does the analysis.</li>
+    <li><b>Rookie</b> is the bird, your coach. She puts what the engine found into words.</li>
+    <li><b>RookieTV</b> is her show: your whole game, played on the board and talked through.</li>
+    <li><b>Alice</b> is a natural voice for Rookie that you can download, on computers that can run her.</li>
+  </ul>
   <nav aria-label="Site"><a href="./">Rookery Review</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="credits.html">Credits</a> · <a href="engine.html">The engine</a></nav>
 </main>
 </body>

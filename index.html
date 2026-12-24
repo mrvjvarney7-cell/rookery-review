@@ -65,7 +65,7 @@
       <section class="view" id="startView">
         <div class="coach">
           <div class="coach-id" title="Rookie, your coach"><div class="coach-avatar" data-avatar></div><span class="coach-name">Rookie</span></div>
-          <div class="bubble"><p>Hi, I'm <b>Rookie</b>! Pick one of your games and I'll make it into a show: I play it on the board and talk you through it out loud, with the big moments, the blunders and what you should have played.</p></div>
+          <div class="bubble"><p>Hi, I'm <b>Rookie</b>! Pick one of your games and I'll make it into a show: I play it on the board and tell you, out loud, where it went wrong and what to play instead. Then you can retry your own mistakes.</p></div>
         </div>
 
         <div class="card">
@@ -93,9 +93,11 @@
             <div class="field-head">
               <label for="pgnInput">Paste a game</label>
               <button type="button" class="link muted" id="clearLink" hidden>Clear</button>
+              <button type="button" class="link" id="fileBtn">Open a file</button>
+              <input type="file" id="pgnFile" accept=".pgn,.txt" aria-label="Open a PGN file" hidden>
             </div>
             <textarea id="pgnInput" spellcheck="false" autocomplete="off" aria-describedby="pgnHint" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 …"></textarea>
-            <p class="form-note" id="pgnHint">Paste the PGN, the game as text, from your chess site's share or download menu. A FEN position works too.</p>
+            <p class="form-note" id="pgnHint">Paste the PGN, the game as text, from your chess site's share or download menu, or drop a .pgn file here. A FEN position works too, but a link to a game doesn't.</p>
           </div>
           <div class="start-acts" id="pasteActs" hidden>
             <button type="button" class="btn-primary" id="startTvBtn" title="Sit back while Rookie talks you through the whole game">Watch on RookieTV</button>
@@ -105,10 +107,10 @@
           <label class="depth-row">
             <span>Analysis</span>
             <select id="depthSelect">
-              <option value="10">Quick (depth 10)</option>
-              <option value="14">Fast (depth 14)</option>
-              <option value="18" selected>Standard (depth 18)</option>
-              <option value="22">Deep (depth 22), slowest</option>
+              <option value="10">Quick: a fast overview (depth 10)</option>
+              <option value="14">Fast: most mistakes, sooner (depth 14)</option>
+              <option value="18" selected>Standard: best for most games (depth 18)</option>
+              <option value="22">Deep: more certain, much slower (depth 22)</option>
             </select>
           </label>
         </details>
@@ -207,7 +209,7 @@
 <footer class="site-foot">
   Powered by <a href="engine.html" data-engine-name>Rookery2</a>, a chess engine written from scratch and rated about 2880 in blitz on Lichess.
   Analysis runs in your browser. Not affiliated with Chess.com or Lichess.
-  <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="credits.html">Credits</a>
+  <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="credits.html">Credits</a> · <a href="engine.html">The engine</a>
 </footer>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>

@@ -5,6 +5,7 @@ import { STARTPOS } from '../chess/chess.js';
 import { parsePgn } from '../chess/pgn.js';
 import { ENGINE_NAME, runReview } from '../engine/engine.js';
 import { reviewWithSecondLooks } from '../review/secondLook.js';
+import { isLink } from '../chess/games.js';
 import { bookReady } from '../review/openings.js';
 import { winPct } from '../engine/score.js';
 import { GRAPH_CLASSES } from '../review/classes.js';
@@ -94,6 +95,7 @@ export async function startReview({ tv = false, sample = false } = {}) {
   if (S.running) return;
   const text = sample ? SAMPLE_PGN : $('pgnInput').value.trim();
   if (!text) { $('pgnInput').focus(); return; }
+  if (isLink(text)) { toast(LINK_HELP); return; }
   let game;
   try { game = parsePgn(text); } catch (e) { toast(`Couldn't read that PGN: ${errMsg(e)}`); return; }
   const chosen = parseInt($('depthSelect').value, 10) || 18;
@@ -201,6 +203,27 @@ export function cancelReview() {
   resetToStart();
   setEngineStatus('idle', 'Review cancelled');
   toast('Review cancelled.', 'info');
+}
+
+const LINK_HELP = "That's a link, and I need the game itself. Find it by username above, or copy its PGN from the site's share menu.";
+
+const BIGGEST_FILE = 5e6;
+/** A .pgn file chosen or dropped: its first game goes into the PGN box. */
+export async function openFile(file) {
+  if (!file || S.running) return;
+  if (file.size > BIGGEST_FILE) { toast('That file is too big. Paste the one game you want instead.'); return; }
+  let games, text;
+  try {
+    games = (await file.text()).replace(/^\uFEFF/, '').trim().split(/^(?=\[Event )/m);
+    text = games[0].trim();
+    parsePgn(text);
+  } catch (e) { toast(`Couldn't read ${file.name}: ${errMsg(e)}`); return; }
+  $('moreWays').open = true;
+  $('pgnInput').value = text;
+  markPicked(-1);
+  previewInput();
+  $('startTvBtn').focus();
+  if (games.length > 1) toast('That file holds several games. I took the first.', 'info');
 }
 
 /** The buttons for the game in the PGN box appear once there is one. */

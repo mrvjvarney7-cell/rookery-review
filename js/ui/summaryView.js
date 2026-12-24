@@ -6,6 +6,7 @@ import { rookieNotes, retryPlies } from '../rookie/rookie.js';
 import { SUMMARY_CLASSES, CLASS_MEANING } from '../review/classes.js';
 import { icon, coachSvg, classText, CLASS_LABELS } from '../look/icons.js';
 import { SIDE } from '../chess/words.js';
+import { ENGINE_NAME } from '../engine/engine.js';
 import { S } from './state.js';
 import { cursorPly, playerInfo } from './position.js';
 import { shownHeaders } from './boardPanel.js';
@@ -19,7 +20,7 @@ function accuracyCard(color) {
   const { accuracy, rating } = S.review.players[color];
   return `<div class="acc-card ${color}"><div class="acc-name"><span class="pavatar small ${color}">${color === 'w' ? '♔' : '♚'}</span><span>${esc(nameOf(color))}</span></div>`
     + `<div class="acc-box">${typeof accuracy === 'number' ? accuracy.toFixed(1) : '–'}</div><div class="acc-label">Accuracy</div>`
-    + `<div class="acc-rating">${rating != null ? `<span>Rough guess, one game</span><b>≈ ${Math.round(rating / 50) * 50} rating</b>` : ''}</div></div>`;
+    + `<div class="acc-rating">${rating != null ? `<span>Estimated game rating</span><b>≈ ${Math.round(rating / 50) * 50}</b><span>a rough guess from one game</span>` : ''}</div></div>`;
 }
 
 /** Straight to the mistakes: the visitor's own when their username was loaded, else a choice of side. */
@@ -39,7 +40,9 @@ function retryStartHtml() {
 }
 
 const labelKeyHtml = () => SUMMARY_CLASSES.map((cls) => `<div><dt>${icon(cls, 18)}${CLASS_LABELS[cls]}</dt><dd>${CLASS_MEANING[cls]}</dd></div>`).join('')
-  + "<div><dt>Accuracy</dt><dd>How close a side's moves came to the engine's choices, out of 100.</dd></div>";
+  + "<div><dt>Accuracy</dt><dd>How well a side's moves kept its winning chances. 100 means nothing was given away.</dd></div>"
+  + '<div><dt>Game rating</dt><dd>A rough guess from this one game. It can be far off, most of all in a short or one-sided game.</dd></div>'
+  + `<p>All of these are ${ENGINE_NAME}'s estimates at depth ${S.depth}. A deeper search or another engine may label some moves differently. <a href="engine.html">How far to trust it</a></p>`;
 
 function notesHtml() {
   if (S.play && S.game.result === '*' && S.game.moves.length < 20) return '';   // too early to judge

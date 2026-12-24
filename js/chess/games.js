@@ -177,3 +177,6 @@ export async function fetchRecentGames(site, user) {
   if (site === 'lichess') return fetchLichess(u);
   throw new Error(`Unknown site: ${site}`);
 }
+
+/** Is this a link to a game, not the game itself? */
+export const isLink = (text) => /^(https?:\/\/|www\.)?[\w.-]*(lichess\.org|chess\.com)\/\S*$/i.test(text.trim());

@@ -21,7 +21,7 @@ import { icon, uiIcon, logoSvg, coachSvg, svgUrl } from './look/icons.js';
 import { S, stage } from './ui/state.js';
 import { totalPlies, scoreAt } from './ui/position.js';
 import { goTo, prev, next, backToGame, showLineMove, playMove, playLine, flip, toggleBest, setTab } from './ui/nav.js';
-import { startReview, cancelReview, resetToStart, previewInput, renderStartButtons, pickGame, showStart } from './ui/reviewRun.js';
+import { startReview, cancelReview, resetToStart, previewInput, renderStartButtons, pickGame, showStart, openFile } from './ui/reviewRun.js';
 import { startPlay, takeBack, keepLine } from './ui/playMode.js';
 import { startShow, bindTv, pauseShow, togglePlay, skip } from './ui/tv.js';
 import { loadGames, tryOtherSite } from './ui/gamesView.js';
@@ -76,6 +76,16 @@ function bindStartScreen() {
   $('cancelBtn').addEventListener('click', cancelReview);
   $('btnNew').addEventListener('click', resetToStart);
   $('clearLink').addEventListener('click', () => { $('pgnInput').value = ''; previewInput(); $('pgnInput').focus(); });
+  $('fileBtn').addEventListener('click', () => $('pgnFile').click());
+  $('pgnFile').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
+  // A file dropped anywhere on the page: never let the browser leave the site to show it.
+  const hasFile = (e) => e.dataTransfer?.types.includes('Files');
+  window.addEventListener('dragover', (e) => { if (hasFile(e)) e.preventDefault(); });
+  window.addEventListener('drop', (e) => {
+    if (!hasFile(e)) return;
+    e.preventDefault();
+    if (!$('startView').hidden) openFile(e.dataTransfer.files[0]);
+  });
   let previewTimer = 0;
   $('pgnInput').addEventListener('input', () => { renderStartButtons(); clearTimeout(previewTimer); previewTimer = setTimeout(previewInput, 250); });
   $('userForm').addEventListener('submit', loadGames);

@@ -1,5 +1,5 @@
 import { test, assert, assertEqual, assertDeepEqual, assertRejects } from './harness.js';
-import { parseChessComArchive, parseLichessNdjson, formatChessComTimeControl, fetchRecentGames } from '../js/chess/games.js';
+import { parseChessComArchive, parseLichessNdjson, formatChessComTimeControl, fetchRecentGames, isLink } from '../js/chess/games.js';
 import { parsePgn } from '../js/chess/pgn.js';
 import { resultFor, sideOf } from '../js/ui/gamesView.js';
 
@@ -111,4 +111,9 @@ test('games list: result and side for the loaded user', () => {
   assertEqual(sideOf(g, 'beta'), 'black');
   assertEqual(sideOf(g, 'alpha'), 'white');
   assertEqual(sideOf(g, 'someone'), null);
+});
+
+test('games: a link to a game is told from the game itself', () => {
+  for (const t of ['https://lichess.org/abcd1234', 'www.chess.com/game/live/123456', ' https://www.chess.com/live/game/9?tab=review ']) assert(isLink(t), t);
+  for (const t of ['1. e4 e5', '[Site "https://lichess.org/abcd1234"]\n\n1. e4 e5 *', '8/8/8/8/8/8/8/K1k5 w - - 0 1', '']) assert(!isLink(t), t);
 });
